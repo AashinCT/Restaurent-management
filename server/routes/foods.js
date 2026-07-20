@@ -4,94 +4,96 @@ import { verifyToken, adminOnly } from '../middleware/auth.js'
 
 const router = express.Router()
 
-// Get all foods (public)
-router.get('/', async (req, res) => {
+// ── IMPORTANT: Named sub-routes MUST come before /:id ─────
+
+// GET /foods/featured/list  →  top-rated featured items
+router.get('/featured/list', async (req, res) => {
   try {
-    const { category, search, sortBy } = req.query
-    let query = { isAvailable: true }
+    const featured = await Food.find({ isAvailable: true, isFeatured: true })
+      .sort({ rating: -1 })
+      .limit(12)
 
-    // Category filter
-    if (category && category !== 'all') {
-      query.category = category
+    // Fallback: if no items marked featured, just return top-rated
+    if (featured.length === 0) {
+      const fallback = await Food.find({ isAvailable: true }).sort({ rating: -1 }).limit(12)
+      return res.json(fallback)
     }
 
-    // Search filter
-    if (search) {
-      query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } }
-      ]
-    }
-
-    let foods = Food.find(query)
-
-    // Sort options
-    switch (sortBy) {
-      case 'price-low':
-        foods = foods.sort({ price: 1 })
-        break
-      case 'price-high':
-        foods = foods.sort({ price: -1 })
-        break
-      case 'rating':
-        foods = foods.sort({ rating: -1 })
-        break
-      case 'newest':
-        foods = foods.sort({ createdAt: -1 })
-        break
-      default:
-        foods = foods.sort({ rating: -1 })
-    }
-
-    const result = await foods.limit(50)
-    res.json(result)
-  } catch (error) {
-    res.status(500).json({ error: error.message })
+    res.json(featured)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
   }
 })
 
-// Get single food (public)
-router.get('/:id', async (req, res) => {
-  try {
-    const food = await Food.findById(req.params.id)
-    
-    if (!food) {
-      return res.status(404).json({ error: 'Food not found' })
-    }
-
-    res.json(food)
-  } catch (error) {
-    res.status(500).json({ error: error.message })
-  }
-})
-
-// Get categories (public)
+// GET /foods/categories/list  →  distinct category list
 router.get('/categories/list', async (req, res) => {
   try {
     const categories = await Food.distinct('category')
     res.json({ categories })
-  } catch (error) {
-    res.status(500).json({ error: error.message })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
   }
 })
 
-// Create food (admin only)
+// ── GET /foods  →  paginated list ─────────────────────────
+router.get('/', async (req, res) => {
+  try {
+    const { category, search, sortBy, page = 1, limit = 50, showAll } = req.query
+
+    // Admin can request all items (including unavailable)
+    const query = showAll === 'true' ? {} : { isAvailable: true }
+
+    if (category && category !== 'all' && category !== 'All') {
+      query.category = category
+    }
+
+    if (search) {
+      query.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } },
+        { tags: { $in: [new RegExp(search, 'i')] } },
+      ]
+    }
+
+    let sortObj = { rating: -1 }
+    if (sortBy === 'price-low')  sortObj = { price:  1 }
+    if (sortBy === 'price-high') sortObj = { price: -1 }
+    if (sortBy === 'newest')     sortObj = { createdAt: -1 }
+    if (sortBy === 'name')       sortObj = { name: 1 }
+
+    const skip = (Number(page) - 1) * Number(limit)
+    const total = await Food.countDocuments(query)
+    const foods = await Food.find(query).sort(sortObj).skip(skip).limit(Number(limit))
+
+    res.json({ foods, total, page: Number(page), pages: Math.ceil(total / Number(limit)) })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── GET /foods/:id  →  single item ────────────────────────
+router.get('/:id', async (req, res) => {
+  try {
+    const food = await Food.findById(req.params.id)
+    if (!food) return res.status(404).json({ error: 'Food not found' })
+    res.json(food)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ── POST /foods  →  create (admin) ────────────────────────
 router.post('/', verifyToken, adminOnly, async (req, res) => {
   try {
     const food = new Food(req.body)
     await food.save()
-
-    res.status(201).json({
-      success: true,
-      message: 'Food item created',
-      food
-    })
-  } catch (error) {
-    res.status(400).json({ error: error.message })
+    res.status(201).json({ success: true, food })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
   }
 })
 
-// Update food (admin only)
+// ── PUT /foods/:id  →  update (admin) ─────────────────────
 router.put('/:id', verifyToken, adminOnly, async (req, res) => {
   try {
     const food = await Food.findByIdAndUpdate(
@@ -99,49 +101,21 @@ router.put('/:id', verifyToken, adminOnly, async (req, res) => {
       { ...req.body, updatedAt: new Date() },
       { new: true, runValidators: true }
     )
-
-    if (!food) {
-      return res.status(404).json({ error: 'Food not found' })
-    }
-
-    res.json({
-      success: true,
-      message: 'Food item updated',
-      food
-    })
-  } catch (error) {
-    res.status(400).json({ error: error.message })
+    if (!food) return res.status(404).json({ error: 'Food not found' })
+    res.json({ success: true, food })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
   }
 })
 
-// Delete food (admin only)
+// ── DELETE /foods/:id  →  delete (admin) ──────────────────
 router.delete('/:id', verifyToken, adminOnly, async (req, res) => {
   try {
     const food = await Food.findByIdAndDelete(req.params.id)
-
-    if (!food) {
-      return res.status(404).json({ error: 'Food not found' })
-    }
-
-    res.json({
-      success: true,
-      message: 'Food item deleted'
-    })
-  } catch (error) {
-    res.status(500).json({ error: error.message })
-  }
-})
-
-// Get featured foods (public)
-router.get('/featured/list', async (req, res) => {
-  try {
-    const featured = await Food.find({ isAvailable: true })
-      .sort({ rating: -1 })
-      .limit(10)
-
-    res.json(featured)
-  } catch (error) {
-    res.status(500).json({ error: error.message })
+    if (!food) return res.status(404).json({ error: 'Food not found' })
+    res.json({ success: true, message: 'Food deleted' })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
   }
 })
 

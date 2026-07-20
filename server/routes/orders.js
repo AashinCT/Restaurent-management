@@ -50,17 +50,19 @@ router.get('/', verifyToken, adminOnly, async (req, res) => {
   }
 })
 
-// Get user's orders (customer)
-router.get('/my-orders', verifyToken, customerOnly, async (req, res) => {
+// Get user's orders (any authenticated user)
+router.get('/my-orders', verifyToken, async (req, res) => {
   try {
-    const orders = await Order.find({ 'customer.email': req.user.email })
+    // Look up the user's email from DB so we can match orders
+    const User = (await import('../models/User.js')).default
+    const user = await User.findById(req.user.userId).select('email')
+    if (!user) return res.status(404).json({ error: 'User not found' })
+
+    const orders = await Order.find({ 'customer.email': user.email })
       .populate('items.foodId')
       .sort({ createdAt: -1 })
 
-    res.json({
-      success: true,
-      orders
-    })
+    res.json({ success: true, orders })
   } catch (error) {
     res.status(500).json({ error: error.message })
   }
@@ -131,14 +133,11 @@ router.post('/', async (req, res) => {
   }
 })
 
-// Update order status
+// Update order status  – emits socket event so customer sees live update
 router.put('/:id/status', verifyToken, adminOnly, async (req, res) => {
   try {
     const { status } = req.body
-
-    if (!status) {
-      return res.status(400).json({ error: 'Status is required' })
-    }
+    if (!status) return res.status(400).json({ error: 'Status is required' })
 
     const order = await Order.findByIdAndUpdate(
       req.params.id,
@@ -146,15 +145,21 @@ router.put('/:id/status', verifyToken, adminOnly, async (req, res) => {
       { new: true }
     ).populate('items.foodId')
 
-    if (!order) {
-      return res.status(404).json({ error: 'Order not found' })
+    if (!order) return res.status(404).json({ error: 'Order not found' })
+
+    // Emit real-time update to the customer's order room
+    const io = req.app.get('io')
+    if (io) {
+      io.to(`order-${order._id}`).emit('order-status-updated', {
+        orderId: order._id.toString(),
+        status: order.status,
+        updatedAt: order.updatedAt,
+      })
+      // Also notify admin room
+      io.to('admin-room').emit('order-updated', { orderId: order._id, status: order.status })
     }
 
-    res.json({
-      success: true,
-      message: 'Order status updated',
-      order
-    })
+    res.json({ success: true, message: 'Order status updated', order })
   } catch (error) {
     res.status(500).json({ error: error.message })
   }

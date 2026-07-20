@@ -1,141 +1,116 @@
 import { Link } from 'react-router-dom'
-import { Facebook, Instagram, Twitter, Phone, Mail, MapPin } from 'lucide-react'
 import { motion } from 'framer-motion'
+import {
+  Utensils, MapPin, Phone, Mail, Clock,
+  Facebook, Instagram, Twitter, Youtube
+} from 'lucide-react'
 
 export default function Footer({ darkMode }) {
-  const footerSections = [
-    {
-      title: 'Quick Links',
-      links: [
-        { name: 'Home', href: '/' },
-        { name: 'Menu', href: '/menu' },
-        { name: 'Reservation', href: '/reservation' },
-        { name: 'Contact', href: '#contact' },
-      ]
-    },
-    {
-      title: 'Company',
-      links: [
-        { name: 'About Us', href: '#about' },
-        { name: 'Careers', href: '#careers' },
-        { name: 'Blog', href: '#blog' },
-        { name: 'Press', href: '#press' },
-      ]
-    },
-    {
-      title: 'Support',
-      links: [
-        { name: 'Help Center', href: '#help' },
-        { name: 'Contact Us', href: '#contact' },
-        { name: 'Privacy Policy', href: '#privacy' },
-        { name: 'Terms', href: '#terms' },
-      ]
-    },
+  const links = {
+    'Quick Links': [
+      { label: 'Home', href: '/' },
+      { label: 'Menu', href: '/menu' },
+      { label: 'Gallery', href: '/gallery' },
+      { label: 'Reservation', href: '/reservation' },
+      { label: 'Reviews', href: '/reviews' },
+    ],
+    'Customer': [
+      { label: 'My Account', href: '/dashboard' },
+      { label: 'My Orders', href: '/orders' },
+      { label: 'Favorites', href: '/favorites' },
+      { label: 'Cart', href: '/cart' },
+      { label: 'Notifications', href: '/notifications' },
+    ],
+    'Info': [
+      { label: 'About Us', href: '/#about' },
+      { label: 'Contact', href: '/#contact' },
+      { label: 'Privacy Policy', href: '#' },
+      { label: 'Terms of Service', href: '#' },
+      { label: 'FAQ', href: '#' },
+    ],
+  }
+
+  const social = [
+    { icon: <Facebook size={18} />, href: '#', label: 'Facebook' },
+    { icon: <Instagram size={18} />, href: '#', label: 'Instagram' },
+    { icon: <Twitter size={18} />, href: '#', label: 'Twitter' },
+    { icon: <Youtube size={18} />, href: '#', label: 'YouTube' },
   ]
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.1,
-      }
-    }
-  }
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.5 }
-    }
-  }
-
   return (
-    <footer className={`${darkMode ? 'bg-gray-900 text-gray-200' : 'bg-gray-900 text-gray-100'} pt-16 pb-8`}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true }}
-          className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12"
-        >
-          {/* Brand Section */}
-          <motion.div variants={itemVariants}>
-            <h3 className="text-2xl font-playfair font-bold bg-gradient-luxury bg-clip-text text-transparent mb-4">
-              RestaurantHub
-            </h3>
-            <p className="text-sm text-gray-400 mb-4">
-              Experience fine dining like never before. Premium restaurant management at your fingertips.
+    <footer className={`${darkMode ? 'bg-gray-950 text-gray-300' : 'bg-gray-900 text-gray-400'} border-t border-white/5`}>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10">
+          {/* Brand */}
+          <div className="lg:col-span-2">
+            <Link to="/" className="flex items-center gap-2 mb-4">
+              <div className="w-9 h-9 bg-gradient-luxury rounded-lg flex items-center justify-center">
+                <Utensils size={18} className="text-white" />
+              </div>
+              <span className="text-xl font-playfair font-bold text-white">RestaurantHub</span>
+            </Link>
+            <p className="text-sm leading-relaxed mb-5 max-w-xs">
+              Experience premium dining with our curated menu, elegant ambiance, and world-class service. Every meal is a celebration.
             </p>
-            <div className="flex space-x-4">
-              <a href="#" className={`p-2 rounded-lg ${darkMode ? 'bg-gray-800 hover:bg-primary' : 'bg-gray-800 hover:bg-primary'} transition-colors`}>
-                <Facebook size={18} />
-              </a>
-              <a href="#" className={`p-2 rounded-lg ${darkMode ? 'bg-gray-800 hover:bg-primary' : 'bg-gray-800 hover:bg-primary'} transition-colors`}>
-                <Instagram size={18} />
-              </a>
-              <a href="#" className={`p-2 rounded-lg ${darkMode ? 'bg-gray-800 hover:bg-primary' : 'bg-gray-800 hover:bg-primary'} transition-colors`}>
-                <Twitter size={18} />
-              </a>
+            {/* Contact */}
+            <div className="space-y-2 text-sm">
+              <div className="flex items-center gap-3">
+                <MapPin size={15} className="text-secondary shrink-0" />
+                <span>123 Food Street, Gourmet District, Mumbai 400001</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <Phone size={15} className="text-secondary shrink-0" />
+                <span>+91 98765 43210</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <Mail size={15} className="text-secondary shrink-0" />
+                <span>info@restauranthub.com</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <Clock size={15} className="text-secondary shrink-0" />
+                <span>Mon–Sun: 11:00 AM – 11:00 PM</span>
+              </div>
             </div>
-          </motion.div>
+            {/* Social */}
+            <div className="flex items-center gap-3 mt-5">
+              {social.map(s => (
+                <motion.a
+                  key={s.label}
+                  href={s.href}
+                  whileHover={{ scale: 1.1, y: -2 }}
+                  aria-label={s.label}
+                  className="w-9 h-9 bg-white/10 hover:bg-gradient-luxury rounded-lg flex items-center justify-center text-gray-400 hover:text-white transition-all"
+                >
+                  {s.icon}
+                </motion.a>
+              ))}
+            </div>
+          </div>
 
-          {/* Links */}
-          {footerSections.map((section, idx) => (
-            <motion.div key={idx} variants={itemVariants}>
-              <h4 className="font-playfair font-semibold text-lg mb-4">{section.title}</h4>
+          {/* Link Groups */}
+          {Object.entries(links).map(([title, items]) => (
+            <div key={title}>
+              <h4 className="text-white font-semibold text-sm mb-4 uppercase tracking-wider">{title}</h4>
               <ul className="space-y-2">
-                {section.links.map((link, linkIdx) => (
-                  <li key={linkIdx}>
-                    <Link to={link.href} className="text-sm text-gray-400 hover:text-primary transition-colors">
-                      {link.name}
+                {items.map(item => (
+                  <li key={item.label}>
+                    <Link
+                      to={item.href}
+                      className="text-sm hover:text-secondary transition-colors duration-200"
+                    >
+                      {item.label}
                     </Link>
                   </li>
                 ))}
               </ul>
-            </motion.div>
-          ))}
-
-          {/* Contact Section */}
-          <motion.div variants={itemVariants}>
-            <h4 className="font-playfair font-semibold text-lg mb-4">Contact</h4>
-            <div className="space-y-3">
-              <div className="flex items-start space-x-3">
-                <MapPin size={16} className="text-primary mt-1 flex-shrink-0" />
-                <p className="text-sm text-gray-400">123 Culinary Street, Food City, FC 12345</p>
-              </div>
-              <div className="flex items-center space-x-3">
-                <Phone size={16} className="text-primary" />
-                <a href="tel:+1234567890" className="text-sm text-gray-400 hover:text-primary transition-colors">
-                  +1 (234) 567-890
-                </a>
-              </div>
-              <div className="flex items-center space-x-3">
-                <Mail size={16} className="text-primary" />
-                <a href="mailto:info@restauranthub.com" className="text-sm text-gray-400 hover:text-primary transition-colors">
-                  info@restauranthub.com
-                </a>
-              </div>
             </div>
-          </motion.div>
-        </motion.div>
+          ))}
+        </div>
 
-        {/* Divider */}
-        <div className={`border-t ${darkMode ? 'border-gray-800' : 'border-gray-700'} my-8`}></div>
-
-        {/* Bottom Section */}
-        <div className="flex flex-col md:flex-row justify-between items-center">
-          <p className="text-sm text-gray-400">
-            © 2024 RestaurantHub. All rights reserved.
-          </p>
-          <div className="flex space-x-6 mt-4 md:mt-0">
-            <a href="#" className="text-sm text-gray-400 hover:text-primary transition-colors">Privacy Policy</a>
-            <a href="#" className="text-sm text-gray-400 hover:text-primary transition-colors">Terms of Service</a>
-            <a href="#" className="text-sm text-gray-400 hover:text-primary transition-colors">Cookie Settings</a>
-          </div>
+        {/* Bottom Bar */}
+        <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500">
+          <p>© {new Date().getFullYear()} RestaurantHub. All rights reserved.</p>
+          <p>Made with ❤️ using the MERN Stack</p>
         </div>
       </div>
     </footer>

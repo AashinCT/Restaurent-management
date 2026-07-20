@@ -4,215 +4,222 @@ import dotenv from 'dotenv'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
+import { createServer } from 'http'
+import { Server as SocketIO } from 'socket.io'
 import multer from 'multer'
-import { connectDB } from './db.js'
-import Food from './models/Food.js'
-import Order from './models/Order.js'
-import Reservation from './models/Reservation.js'
-import Review from './models/Review.js'
-import User from './models/User.js'
+import helmet from 'helmet'
+import rateLimit from 'express-rate-limit'
 
-// Import routes
+import { connectDB } from './db.js'
+
+// Routes
 import authRoutes from './routes/auth.js'
 import foodRoutes from './routes/foods.js'
 import orderRoutes from './routes/orders.js'
 import reservationRoutes from './routes/reservations.js'
 import reviewRoutes from './routes/reviews.js'
+import userRoutes from './routes/users.js'
+import couponRoutes from './routes/coupons.js'
 
-// Load environment variables
 dotenv.config()
 
-const app = express()
-const PORT = process.env.PORT || 3000
-
-// Get __dirname equivalent in ES modules
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
-// Middleware
+const app = express()
+const httpServer = createServer(app)
+const PORT = process.env.PORT || 3001 // Backend (demo ready)
+
+// ─────────────────────────────────────────────────────────
+// Socket.IO
+// ─────────────────────────────────────────────────────────
+const io = new SocketIO(httpServer, {
+  cors: {
+    origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+    methods: ['GET', 'POST'],
+    credentials: true,
+  },
+})
+
+io.on('connection', (socket) => {
+  console.log(`🔌 Socket connected: ${socket.id}`)
+
+  // Customer joins their personal room
+  socket.on('join-order', (orderId) => {
+    socket.join(`order-${orderId}`)
+    console.log(`📦 Socket ${socket.id} joined order room: order-${orderId}`)
+  })
+
+  // Admin joins the admin room
+  socket.on('join-admin', () => {
+    socket.join('admin-room')
+    console.log(`👨‍💼 Admin socket ${socket.id} joined admin-room`)
+  })
+
+  socket.on('disconnect', () => {
+    console.log(`🔌 Socket disconnected: ${socket.id}`)
+  })
+})
+
+// Attach io to app so routes can emit events
+app.set('io', io)
+
+// ─────────────────────────────────────────────────────────
+// Security Middleware
+// ─────────────────────────────────────────────────────────
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' }, // allow serving uploaded images
+  contentSecurityPolicy: false, // relax for dev; tighten in production
+}))
+
+// Rate limiting – global
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 500,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests, please try again later.' },
+})
+app.use(globalLimiter)
+
+// Stricter limit for auth routes
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: { error: 'Too many login attempts, please try again in 15 minutes.' },
+})
+
+// ─────────────────────────────────────────────────────────
+// Core Middleware
+// ─────────────────────────────────────────────────────────
 app.use(cors({
   origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
-  credentials: true
+  credentials: true,
 }))
-app.use(express.json({ limit: '50mb' }))
-app.use(express.urlencoded({ limit: '50mb', extended: true }))
+app.use(express.json({ limit: '10mb' }))
+app.use(express.urlencoded({ limit: '10mb', extended: true }))
 
-// Setup multer for file uploads
+// ─────────────────────────────────────────────────────────
+// File Uploads (Multer)
+// ─────────────────────────────────────────────────────────
 const uploadDir = path.join(__dirname, 'uploads')
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true })
-}
+if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true })
 
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir)
+  destination: (_req, _file, cb) => cb(null, uploadDir),
+  filename: (_req, file, cb) => {
+    const unique = `${Date.now()}-${Math.round(Math.random() * 1e9)}`
+    cb(null, `${file.fieldname}-${unique}${path.extname(file.originalname)}`)
   },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9)
-    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname))
-  }
 })
 
 const upload = multer({
-  storage: storage,
-  limits: {
-    fileSize: 50 * 1024 * 1024 // 50MB limit
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+  fileFilter: (_req, file, cb) => {
+    if (/jpeg|jpg|png|gif|webp/.test(path.extname(file.originalname).toLowerCase())) {
+      cb(null, true)
+    } else {
+      cb(new Error('Only image files are allowed'))
+    }
   },
-  fileFilter: (req, file, cb) => {
-    const allowedTypes = /jpeg|jpg|png|gif|pdf|doc|docx|txt|webp/
-    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase())
-    const mimetype = allowedTypes.test(file.mimetype)
-
-    if (mimetype && extname) {
-      return cb(null, true)
-    } else {
-      cb(new Error('Only image and document files are allowed'))
-    }
-  }
 })
 
-// Health Check
-app.get('/api/health', (req, res) => {
-  res.json({
-    status: 'ok',
-    message: 'RestaurantHub Server is running',
-    timestamp: new Date().toISOString()
-  })
-})
-
-// File Upload Routes
-app.post('/api/upload', upload.single('file'), (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ error: 'No file uploaded' })
-  }
-
-  res.json({
-    success: true,
-    message: 'File uploaded successfully',
-    file: {
-      filename: req.file.filename,
-      originalname: req.file.originalname,
-      path: `/uploads/${req.file.filename}`,
-      size: req.file.size,
-      mimetype: req.file.mimetype
-    }
-  })
-})
-
-app.post('/api/upload-multiple', upload.array('files', 10), (req, res) => {
-  if (!req.files || req.files.length === 0) {
-    return res.status(400).json({ error: 'No files uploaded' })
-  }
-
-  const files = req.files.map(file => ({
-    filename: file.filename,
-    originalname: file.originalname,
-    path: `/uploads/${file.filename}`,
-    size: file.size,
-    mimetype: file.mimetype
-  }))
-
-  res.json({
-    success: true,
-    message: `${files.length} files uploaded successfully`,
-    files: files
-  })
-})
-
-// Get file list
-app.get('/api/files', (req, res) => {
-  try {
-    const files = fs.readdirSync(uploadDir).map(filename => ({
-      filename: filename,
-      path: `/uploads/${filename}`,
-      size: fs.statSync(path.join(uploadDir, filename)).size
-    }))
-
-    res.json({
-      success: true,
-      files: files
-    })
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to list files' })
-  }
-})
-
-// Delete file
-app.delete('/api/files/:filename', (req, res) => {
-  try {
-    const filepath = path.join(uploadDir, req.params.filename)
-
-    // Security: prevent directory traversal
-    if (!filepath.startsWith(uploadDir)) {
-      return res.status(403).json({ error: 'Access denied' })
-    }
-
-    if (fs.existsSync(filepath)) {
-      fs.unlinkSync(filepath)
-      res.json({ success: true, message: 'File deleted successfully' })
-    } else {
-      res.status(404).json({ error: 'File not found' })
-    }
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to delete file' })
-  }
-})
-
-// Serve uploaded files
 app.use('/uploads', express.static(uploadDir))
 
+// ─────────────────────────────────────────────────────────
+// Health Check
+// ─────────────────────────────────────────────────────────
+app.get('/api/health', (_req, res) => {
+  res.json({
+    status: 'ok',
+    message: 'RestaurantHub API is running',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    environment: process.env.NODE_ENV || 'development',
+  })
+})
+
+// ─────────────────────────────────────────────────────────
+// Image Upload Endpoint
+// ─────────────────────────────────────────────────────────
+app.post('/api/upload', upload.single('image'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'No file uploaded' })
+  res.json({
+    success: true,
+    url: `${process.env.API_URL || 'http://localhost:3000'}/uploads/${req.file.filename}`,
+    filename: req.file.filename,
+  })
+})
+
+app.post('/api/upload-multiple', upload.array('images', 10), (req, res) => {
+  if (!req.files?.length) return res.status(400).json({ error: 'No files uploaded' })
+  const files = req.files.map(f => ({
+    url: `${process.env.API_URL || 'http://localhost:3000'}/uploads/${f.filename}`,
+    filename: f.filename,
+  }))
+  res.json({ success: true, files })
+})
+
+// ─────────────────────────────────────────────────────────
 // API Routes
-app.use('/api/auth', authRoutes)
+// ─────────────────────────────────────────────────────────
+app.use('/api/auth', authLimiter, authRoutes)
 app.use('/api/foods', foodRoutes)
 app.use('/api/orders', orderRoutes)
 app.use('/api/reservations', reservationRoutes)
 app.use('/api/reviews', reviewRoutes)
+app.use('/api/users', userRoutes)
+app.use('/api/coupons', couponRoutes)
 
-// Error handling middleware
-app.use((err, req, res, next) => {
-  console.error(err.stack)
-  res.status(500).json({ error: err.message || 'Internal server error' })
-})
-
-// 404 handler
-app.use((req, res) => {
+// ─────────────────────────────────────────────────────────
+// Error Handlers
+// ─────────────────────────────────────────────────────────
+// 404
+app.use((_req, res) => {
   res.status(404).json({ error: 'Endpoint not found' })
 })
 
-// Start server
-app.listen(PORT, async () => {
-  // Connect to MongoDB
-  await connectDB()
-
-  console.log(`\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`)
-  console.log(`🚀 RestaurantHub Server v2 (Enhanced)`)
-  console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`)
-  console.log(`📍 Server running on: http://localhost:${PORT}`)
-  console.log(`📂 Upload directory: ${uploadDir}`)
-  console.log(`🔗 API ready at: http://localhost:${PORT}/api`)
-  console.log(`📦 Database: Connected to MongoDB`)
-  console.log(`🔐 JWT Authentication: Enabled`)
-  console.log(`📡 CORS Origin: ${process.env.CORS_ORIGIN || 'http://localhost:5173'}`)
-  console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`)
-  console.log(`Available Routes:`)
-  console.log(`  🔐 POST   /api/auth/register`)
-  console.log(`  🔐 POST   /api/auth/login`)
-  console.log(`  🔐 GET    /api/auth/me`)
-  console.log(`  🍽️  GET    /api/foods`)
-  console.log(`  🍽️  POST   /api/foods (admin)`)
-  console.log(`  📦 GET    /api/orders`)
-  console.log(`  📦 POST   /api/orders`)
-  console.log(`  📦 PUT    /api/orders/:id`)
-  console.log(`  📅 GET    /api/reservations`)
-  console.log(`  📅 POST   /api/reservations`)
-  console.log(`  📅 GET    /api/reservations/available-slots/:date`)
-  console.log(`  ⭐ GET    /api/reviews`)
-  console.log(`  ⭐ POST   /api/reviews`)
-  console.log(`  ⭐ PUT    /api/reviews/:id`)
-  console.log(`  📤 POST   /api/upload`)
-  console.log(`  📊 GET    /api/orders/analytics/summary (admin)`)
-  console.log(`  📊 GET    /api/reservations/analytics/summary (admin)`)
-  console.log(`\n`)
+// Global error handler
+app.use((err, _req, res, _next) => {
+  console.error('❌ Server error:', err.stack)
+  res.status(err.status || 500).json({
+    error: process.env.NODE_ENV === 'production' ? 'Internal server error' : err.message,
+  })
 })
 
+// ─────────────────────────────────────────────────────────
+// Start Server
+// ─────────────────────────────────────────────────────────
+httpServer.listen(PORT, async () => {
+  await connectDB()
+
+  console.log('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+  console.log('🚀  RestaurantHub API Server')
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+  console.log(`📍  http://localhost:${PORT}`)
+  console.log(`🌍  Environment : ${process.env.NODE_ENV || 'development'}`)
+  console.log(`📡  Socket.IO   : enabled`)
+  console.log(`🔒  Helmet      : enabled`)
+  console.log(`⚡  Rate Limit  : 500 req / 15 min (global)`)
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+  console.log('  Routes:')
+  console.log('  POST  /api/auth/register')
+  console.log('  POST  /api/auth/login')
+  console.log('  GET   /api/auth/me')
+  console.log('  GET   /api/foods')
+  console.log('  POST  /api/foods          (admin)')
+  console.log('  GET   /api/orders         (admin)')
+  console.log('  POST  /api/orders')
+  console.log('  GET   /api/orders/my-orders')
+  console.log('  GET   /api/reservations   (admin)')
+  console.log('  POST  /api/reservations')
+  console.log('  GET   /api/reviews')
+  console.log('  POST  /api/reviews')
+  console.log('  GET   /api/users          (admin)')
+  console.log('  POST  /api/upload')
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n')
+})
+
+export { io }
 export default app

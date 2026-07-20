@@ -1,150 +1,188 @@
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { BarChart3, ShoppingCart, Users, Calendar, Package, TrendingUp } from 'lucide-react'
-import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
+import { TrendingUp, ShoppingCart, Users, Calendar, Package, Utensils } from 'lucide-react'
+import {
+  LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
+  ResponsiveContainer, PieChart, Pie, Cell, Legend
+} from 'recharts'
+import { ordersAPI, reservationsAPI } from '../../utils/api'
+import { Link } from 'react-router-dom'
+
+const COLORS = ['#6D071A', '#D4AF37', '#FF7A00', '#00C853']
+
+const WEEK_DATA = [
+  { day: 'Mon', revenue: 12400, orders: 34 }, { day: 'Tue', revenue: 9800, orders: 28 },
+  { day: 'Wed', revenue: 15200, orders: 41 }, { day: 'Thu', revenue: 11000, orders: 30 },
+  { day: 'Fri', revenue: 18500, orders: 52 }, { day: 'Sat', revenue: 22000, orders: 64 },
+  { day: 'Sun', revenue: 19800, orders: 58 },
+]
+
+function StatCard({ label, value, icon, trend, color, loading }) {
+  return (
+    <motion.div whileHover={{ y: -4 }}
+      className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-100 dark:border-gray-700 shadow-soft">
+      <div className="flex items-start justify-between mb-4">
+        <div>
+          <p className="text-gray-500 dark:text-gray-400 text-sm font-medium">{label}</p>
+          {loading ? (
+            <div className="h-8 w-24 shimmer rounded mt-2" />
+          ) : (
+            <p className="text-3xl font-bold text-gray-900 dark:text-white mt-1">{value}</p>
+          )}
+        </div>
+        <div className={`w-12 h-12 bg-gradient-to-br ${color} rounded-xl flex items-center justify-center text-white shadow-md`}>
+          {icon}
+        </div>
+      </div>
+      {trend && <p className="text-green-500 text-sm font-medium">{trend} this month</p>}
+    </motion.div>
+  )
+}
 
 export default function AdminDashboard() {
-  const stats = [
-    { label: 'Total Revenue', value: '$24,580', icon: TrendingUp, trend: '+12.5%', color: 'from-primary to-accent' },
-    { label: 'Total Orders', value: '1,234', icon: ShoppingCart, trend: '+8.2%', color: 'from-blue-500 to-cyan-500' },
-    { label: 'Total Customers', value: '5,678', icon: Users, trend: '+5.3%', color: 'from-green-500 to-emerald-500' },
-    { label: 'Reservations', value: '234', icon: Calendar, trend: '+2.1%', color: 'from-orange-500 to-yellow-500' },
-  ]
+  const [analytics, setAnalytics] = useState(null)
+  const [recentOrders, setRecentOrders] = useState([])
+  const [loading, setLoading] = useState(true)
 
-  const chartData = [
-    { name: 'Mon', sales: 4000, orders: 24 },
-    { name: 'Tue', sales: 3000, orders: 13 },
-    { name: 'Wed', sales: 2000, orders: 9 },
-    { name: 'Thu', sales: 2780, orders: 39 },
-    { name: 'Fri', sales: 1890, orders: 23 },
-    { name: 'Sat', sales: 2390, orders: 22 },
-    { name: 'Sun', sales: 3490, orders: 35 },
-  ]
+  useEffect(() => {
+    Promise.all([
+      ordersAPI.getAnalytics(),
+      ordersAPI.getAll({ limit: 5 }),
+    ]).then(([aRes, oRes]) => {
+      setAnalytics(aRes.data.analytics)
+      setRecentOrders(oRes.data.orders?.slice(0, 5) || [])
+    }).catch(() => {}).finally(() => setLoading(false))
+  }, [])
 
   const pieData = [
-    { name: 'Dine-In', value: 400 },
-    { name: 'Delivery', value: 300 },
-    { name: 'Takeout', value: 300 },
+    { name: 'Dine-In', value: 40 }, { name: 'Delivery', value: 35 }, { name: 'Takeout', value: 25 }
   ]
 
-  const COLORS = ['#6D071A', '#D4AF37', '#FF7A00']
+  const stats = [
+    { label: "Today's Revenue", value: analytics ? `₹${(analytics.recentRevenue / 30).toFixed(0)}` : '₹0', icon: <TrendingUp size={22} />, color: 'from-primary to-accent', trend: '+12.5%' },
+    { label: 'Total Orders', value: analytics?.totalOrders || 0, icon: <ShoppingCart size={22} />, color: 'from-blue-500 to-cyan-500', trend: '+8.2%' },
+    { label: 'Total Revenue', value: analytics ? `₹${(analytics.totalRevenue / 1000).toFixed(1)}K` : '₹0', icon: <Package size={22} />, color: 'from-green-500 to-emerald-500', trend: '+5.3%' },
+    { label: 'Avg Order Value', value: analytics ? `₹${analytics.averageOrderValue?.toFixed(0) || 0}` : '₹0', icon: <Utensils size={22} />, color: 'from-secondary to-amber-500' },
+  ]
 
   return (
     <div className="space-y-8">
       {/* Header */}
-      <motion.div
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-      >
-        <h1 className="text-4xl font-playfair font-bold">Dashboard Overview</h1>
-        <p className="text-gray-500 mt-2">Welcome back! Here's your restaurant performance.</p>
+      <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}>
+        <h1 className="text-4xl font-playfair font-bold text-gray-900 dark:text-white">Dashboard</h1>
+        <p className="text-gray-500 dark:text-gray-400 mt-2">Restaurant performance at a glance</p>
       </motion.div>
 
-      {/* Stats Cards */}
-      <motion.div
-        layout
-        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
-      >
-        {stats.map((stat, idx) => (
-          <motion.div
-            key={idx}
-            initial={{ opacity: 0, scale: 0.8 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ delay: idx * 0.1 }}
-            className="bg-white p-6 rounded-lg shadow-soft hover:shadow-luxury transition-all"
-          >
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <p className="text-gray-600 text-sm font-medium">{stat.label}</p>
-                <p className="text-3xl font-bold mt-2">{stat.value}</p>
-              </div>
-              <div className={`bg-gradient-to-r ${stat.color} p-3 rounded-lg text-white`}>
-                <stat.icon size={24} />
-              </div>
-            </div>
-            <p className="text-sm text-green-600 font-semibold">{stat.trend} from last month</p>
+      {/* Stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        {stats.map((s, i) => (
+          <motion.div key={i} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.1 }}>
+            <StatCard {...s} loading={loading} />
           </motion.div>
         ))}
-      </motion.div>
-
-      {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Revenue Chart */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="lg:col-span-2 bg-white p-6 rounded-lg shadow-soft"
-        >
-          <h3 className="font-playfair font-bold text-lg mb-4">Weekly Sales</h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" />
-              <YAxis />
-              <Tooltip />
-              <Bar dataKey="sales" fill="#6D071A" />
-            </BarChart>
-          </ResponsiveContainer>
-        </motion.div>
-
-        {/* Order Distribution */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="bg-white p-6 rounded-lg shadow-soft"
-        >
-          <h3 className="font-playfair font-bold text-lg mb-4">Order Type Distribution</h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <PieChart>
-              <Pie data={pieData} cx="50%" cy="50%" labelLine={false} label outerRadius={80} fill="#8884d8" dataKey="value">
-                {pieData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index]} />
-                ))}
-              </Pie>
-            </PieChart>
-          </ResponsiveContainer>
-        </motion.div>
       </div>
 
-      {/* Recent Orders */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        className="bg-white p-6 rounded-lg shadow-soft"
-      >
-        <h3 className="font-playfair font-bold text-lg mb-4">Recent Orders</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-4 py-2 text-left text-sm font-semibold">Order ID</th>
-                <th className="px-4 py-2 text-left text-sm font-semibold">Customer</th>
-                <th className="px-4 py-2 text-left text-sm font-semibold">Total</th>
-                <th className="px-4 py-2 text-left text-sm font-semibold">Status</th>
-                <th className="px-4 py-2 text-left text-sm font-semibold">Time</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[1, 2, 3, 4, 5].map(i => (
-                <tr key={i} className="border-t hover:bg-gray-50">
-                  <td className="px-4 py-3 text-sm font-semibold text-primary">ORD{String(i).padStart(3, '0')}</td>
-                  <td className="px-4 py-3 text-sm">Customer {i}</td>
-                  <td className="px-4 py-3 text-sm font-semibold">${(45 + i * 5).toFixed(2)}</td>
-                  <td className="px-4 py-3 text-sm">
-                    <span className="px-3 py-1 bg-success/10 text-success rounded-full text-xs font-semibold">
-                      Completed
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-gray-600">{i * 10} mins ago</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {/* Charts Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Revenue Chart */}
+        <div className="lg:col-span-2 bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-100 dark:border-gray-700">
+          <h2 className="font-semibold text-gray-900 dark:text-white mb-6">Weekly Revenue</h2>
+          <ResponsiveContainer width="100%" height={240}>
+            <BarChart data={WEEK_DATA}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+              <XAxis dataKey="day" tick={{ fontSize: 12 }} />
+              <YAxis tick={{ fontSize: 12 }} />
+              <Tooltip formatter={v => [`₹${v.toLocaleString()}`, 'Revenue']} />
+              <Bar dataKey="revenue" fill="url(#barGrad)" radius={[6, 6, 0, 0]} />
+              <defs>
+                <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#6D071A" />
+                  <stop offset="100%" stopColor="#FF7A00" />
+                </linearGradient>
+              </defs>
+            </BarChart>
+          </ResponsiveContainer>
         </div>
-      </motion.div>
+
+        {/* Pie Chart */}
+        <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-100 dark:border-gray-700">
+          <h2 className="font-semibold text-gray-900 dark:text-white mb-6">Order Types</h2>
+          <ResponsiveContainer width="100%" height={240}>
+            <PieChart>
+              <Pie data={pieData} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={4} dataKey="value">
+                {pieData.map((_, i) => <Cell key={i} fill={COLORS[i]} />)}
+              </Pie>
+              <Tooltip />
+              <Legend iconType="circle" iconSize={10} />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* Orders Line Chart + Recent Orders */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-100 dark:border-gray-700">
+          <h2 className="font-semibold text-gray-900 dark:text-white mb-6">Orders This Week</h2>
+          <ResponsiveContainer width="100%" height={200}>
+            <LineChart data={WEEK_DATA}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+              <XAxis dataKey="day" tick={{ fontSize: 12 }} />
+              <YAxis tick={{ fontSize: 12 }} />
+              <Tooltip />
+              <Line type="monotone" dataKey="orders" stroke="#D4AF37" strokeWidth={3} dot={{ fill: '#D4AF37', r: 4 }} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+
+        {/* Recent Orders */}
+        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 overflow-hidden">
+          <div className="flex items-center justify-between p-5 border-b border-gray-100 dark:border-gray-700">
+            <h2 className="font-semibold text-gray-900 dark:text-white">Recent Orders</h2>
+            <Link to="/admin/orders" className="text-primary dark:text-secondary text-sm hover:underline">View All</Link>
+          </div>
+          {loading ? (
+            <div className="p-5 space-y-3">
+              {[...Array(4)].map((_, i) => <div key={i} className="h-10 shimmer rounded-lg" />)}
+            </div>
+          ) : recentOrders.length === 0 ? (
+            <p className="text-center text-gray-400 py-8 text-sm">No orders yet</p>
+          ) : (
+            <div className="divide-y divide-gray-100 dark:divide-gray-700">
+              {recentOrders.map(order => (
+                <div key={order._id} className="flex items-center justify-between px-5 py-3.5 hover:bg-gray-50 dark:hover:bg-gray-700/30">
+                  <div>
+                    <p className="text-sm font-medium text-gray-900 dark:text-white">#{order.orderNumber}</p>
+                    <p className="text-xs text-gray-400">{order.customer?.name}</p>
+                  </div>
+                  <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${
+                    order.status === 'Delivered' ? 'bg-green-100 text-green-700' :
+                    order.status === 'Cancelled' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
+                  }`}>{order.status}</span>
+                  <span className="font-semibold text-gray-900 dark:text-white text-sm">₹{order.total?.toFixed(0)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Quick Actions */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+        {[
+          { label: 'Add Food', href: '/admin/menu', icon: '🍽️' },
+          { label: 'Orders', href: '/admin/orders', icon: '📦' },
+          { label: 'Reservations', href: '/admin/reservations', icon: '📅' },
+          { label: 'Kitchen', href: '/admin/kitchen', icon: '👨‍🍳' },
+          { label: 'Reports', href: '/admin/reports', icon: '📊' },
+          { label: 'Offers', href: '/admin/offers', icon: '🏷️' },
+        ].map(item => (
+          <Link key={item.href} to={item.href}
+            className="flex flex-col items-center gap-2 p-4 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl hover:shadow-soft hover:border-primary/30 transition-all group text-center">
+            <span className="text-2xl group-hover:scale-110 transition-transform">{item.icon}</span>
+            <span className="text-xs font-medium text-gray-700 dark:text-gray-300">{item.label}</span>
+          </Link>
+        ))}
+      </div>
     </div>
   )
 }

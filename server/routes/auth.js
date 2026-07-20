@@ -113,16 +113,15 @@ router.get('/me', verifyToken, async (req, res) => {
 // Update Profile
 router.put('/profile', verifyToken, async (req, res) => {
   try {
-    const { name, phone, address } = req.body
+    const { name, phone, profileImage } = req.body
+    const updates = { updatedAt: new Date() }
+    if (name) updates.name = name
+    if (phone) updates.phone = phone
+    if (profileImage) updates.profileImage = profileImage
 
     const user = await User.findByIdAndUpdate(
       req.user.userId,
-      {
-        name: name || undefined,
-        phone: phone || undefined,
-        address: address || undefined,
-        updatedAt: new Date()
-      },
+      updates,
       { new: true }
     ).select('-password')
 

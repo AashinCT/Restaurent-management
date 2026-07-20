@@ -1,143 +1,182 @@
-import { motion } from 'framer-motion'
-import { Calendar, Clock, Users, Phone, Mail } from 'lucide-react'
 import { useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { Calendar, Clock, Users, MessageSquare, CheckCircle2, Loader2 } from 'lucide-react'
+import { reservationsAPI } from '../../utils/api'
+import { useAuth } from '../../context/AuthContext'
+import { Link } from 'react-router-dom'
+import toast from 'react-hot-toast'
+
+const OCCASIONS = ['Birthday', 'Anniversary', 'Business Dinner', 'Date Night', 'Family Gathering', 'Other']
+const SEATING = ['Indoor', 'Outdoor', 'Private Room', 'Bar Area', 'Window Side']
+const TIME_SLOTS = ['11:00 AM','12:00 PM','1:00 PM','2:00 PM','6:00 PM','7:00 PM','7:30 PM','8:00 PM','8:30 PM','9:00 PM','9:30 PM','10:00 PM']
 
 export default function ReservationPage() {
-  const [formData, setFormData] = useState({
-    date: '',
-    time: '',
-    guests: '',
-    name: '',
-    email: '',
-    phone: ''
+  const { isAuthenticated, user } = useAuth()
+  const [form, setForm] = useState({
+    name: user?.name || '', email: user?.email || '', phone: user?.phone || '',
+    date: '', time: '', guests: 2, occasion: '', seating: 'Indoor', instructions: ''
   })
+  const [submitting, setSubmitting] = useState(false)
+  const [success, setSuccess] = useState(null)
+  const [errors, setErrors] = useState({})
+
+  const validate = () => {
+    const e = {}
+    if (!form.name.trim()) e.name = 'Required'
+    if (!form.email.trim()) e.email = 'Required'
+    if (!form.phone.trim()) e.phone = 'Required'
+    if (!form.date) e.date = 'Required'
+    if (!form.time) e.time = 'Required'
+    const selected = new Date(form.date)
+    if (form.date && selected < new Date(new Date().setHours(0,0,0,0))) e.date = 'Date cannot be in the past'
+    setErrors(e)
+    return Object.keys(e).length === 0
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (!validate()) return
+    setSubmitting(true)
+    try {
+      const { data } = await reservationsAPI.create(form)
+      setSuccess(data.reservation || data)
+      toast.success('Reservation submitted successfully!')
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to submit reservation')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const inputClass = (key) =>
+    `w-full px-4 py-3 rounded-xl border ${errors[key] ? 'border-red-400' : 'border-gray-200 dark:border-gray-700'} bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:outline-none focus:border-secondary transition-colors`
+
+  if (success) return (
+    <div className="pt-16 min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center px-4">
+      <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}
+        className="bg-white dark:bg-gray-800 rounded-3xl p-10 max-w-md w-full text-center border border-gray-100 dark:border-gray-700 shadow-luxury">
+        <div className="w-16 h-16 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
+          <CheckCircle2 size={32} className="text-green-500" />
+        </div>
+        <h2 className="text-3xl font-playfair font-bold text-gray-900 dark:text-white mb-2">Reservation Submitted!</h2>
+        <p className="text-gray-500 dark:text-gray-400 mb-6">
+          Your table for <strong>{form.guests}</strong> on <strong>{form.date}</strong> at <strong>{form.time}</strong> is pending confirmation. We'll contact you shortly.
+        </p>
+        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl p-4 mb-6 text-sm text-amber-700 dark:text-amber-400">
+          Status: <strong>Pending Approval</strong>
+        </div>
+        <button onClick={() => { setSuccess(null); setForm({ name: user?.name||'', email: user?.email||'', phone: user?.phone||'', date:'', time:'', guests:2, occasion:'', seating:'Indoor', instructions:'' }) }}
+          className="w-full bg-gradient-luxury text-white font-semibold py-3 rounded-xl hover:opacity-90">
+          Make Another Reservation
+        </button>
+      </motion.div>
+    </div>
+  )
 
   return (
-    <div className="pt-24 pb-16 min-h-screen">
-      <div className="max-w-4xl mx-auto px-4">
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center mb-12"
-        >
-          <h1 className="text-5xl font-playfair font-bold mb-4">Make a Reservation</h1>
-          <p className="text-xl text-gray-600">Reserve your table at our premium restaurant</p>
-        </motion.div>
+    <div className="pt-16 min-h-screen bg-gray-50 dark:bg-gray-950">
+      {/* Hero */}
+      <div className="bg-gradient-to-br from-primary to-gray-900 text-white py-16 text-center">
+        <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
+          className="text-5xl font-playfair font-bold mb-4">Reserve Your Table</motion.h1>
+        <p className="text-white/80 text-lg">Book your perfect dining experience</p>
+      </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-          {/* Form */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="bg-white p-8 rounded-2xl shadow-luxury"
-          >
-            <form className="space-y-6">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        {!isAuthenticated && (
+          <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-2xl p-4 mb-6 text-sm text-amber-700 dark:text-amber-400 flex items-center gap-3">
+            <span>💡</span>
+            <span>
+              <Link to="/login" className="font-semibold hover:underline">Sign in</Link> to pre-fill your details and track reservations.
+            </span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700 overflow-hidden shadow-soft">
+          {/* Contact Info */}
+          <div className="p-8 border-b border-gray-100 dark:border-gray-700">
+            <h2 className="font-semibold text-gray-900 dark:text-white mb-5 text-lg">Contact Information</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="flex items-center gap-2 font-semibold mb-2">
-                  <Calendar size={18} /> Date
-                </label>
-                <input
-                  type="date"
-                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-primary focus:outline-none"
-                />
+                <label className="block text-xs text-gray-500 mb-1.5 font-medium">Full Name *</label>
+                <input value={form.name} onChange={e => setForm({...form, name: e.target.value})} placeholder="John Doe" className={inputClass('name')} />
+                {errors.name && <p className="text-red-400 text-xs mt-1">{errors.name}</p>}
               </div>
-
               <div>
-                <label className="flex items-center gap-2 font-semibold mb-2">
-                  <Clock size={18} /> Time
-                </label>
-                <input
-                  type="time"
-                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-primary focus:outline-none"
-                />
+                <label className="block text-xs text-gray-500 mb-1.5 font-medium">Email *</label>
+                <input value={form.email} onChange={e => setForm({...form, email: e.target.value})} placeholder="you@example.com" className={inputClass('email')} />
+                {errors.email && <p className="text-red-400 text-xs mt-1">{errors.email}</p>}
               </div>
-
               <div>
-                <label className="flex items-center gap-2 font-semibold mb-2">
-                  <Users size={18} /> Number of Guests
-                </label>
-                <select className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-primary focus:outline-none">
-                  <option>1 Guest</option>
-                  <option>2 Guests</option>
-                  <option>3 Guests</option>
-                  <option>4 Guests</option>
-                  <option>5+ Guests</option>
+                <label className="block text-xs text-gray-500 mb-1.5 font-medium">Phone *</label>
+                <input value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} placeholder="9876543210" className={inputClass('phone')} />
+                {errors.phone && <p className="text-red-400 text-xs mt-1">{errors.phone}</p>}
+              </div>
+            </div>
+          </div>
+
+          {/* Booking Details */}
+          <div className="p-8 border-b border-gray-100 dark:border-gray-700">
+            <h2 className="font-semibold text-gray-900 dark:text-white mb-5 text-lg">Booking Details</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1.5 font-medium flex items-center gap-1"><Calendar size={12} /> Date *</label>
+                <input type="date" value={form.date} min={new Date().toISOString().split('T')[0]}
+                  onChange={e => setForm({...form, date: e.target.value})} className={inputClass('date')} />
+                {errors.date && <p className="text-red-400 text-xs mt-1">{errors.date}</p>}
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1.5 font-medium flex items-center gap-1"><Clock size={12} /> Time *</label>
+                <select value={form.time} onChange={e => setForm({...form, time: e.target.value})} className={inputClass('time')}>
+                  <option value="">Select time</option>
+                  {TIME_SLOTS.map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+                {errors.time && <p className="text-red-400 text-xs mt-1">{errors.time}</p>}
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1.5 font-medium flex items-center gap-1"><Users size={12} /> Guests</label>
+                <select value={form.guests} onChange={e => setForm({...form, guests: Number(e.target.value)})} className={inputClass('guests')}>
+                  {[1,2,3,4,5,6,7,8,10,12,15,20].map(n => <option key={n} value={n}>{n} Guest{n>1?'s':''}</option>)}
                 </select>
               </div>
-
               <div>
-                <label className="font-semibold mb-2 block">Full Name</label>
-                <input
-                  type="text"
-                  placeholder="John Doe"
-                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-primary focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="flex items-center gap-2 font-semibold mb-2">
-                  <Mail size={18} /> Email
-                </label>
-                <input
-                  type="email"
-                  placeholder="john@example.com"
-                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-primary focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="flex items-center gap-2 font-semibold mb-2">
-                  <Phone size={18} /> Phone
-                </label>
-                <input
-                  type="tel"
-                  placeholder="+1 (234) 567-890"
-                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-primary focus:outline-none"
-                />
-              </div>
-
-              <textarea
-                placeholder="Special requests..."
-                rows="4"
-                className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-primary focus:outline-none"
-              ></textarea>
-
-              <button
-                type="submit"
-                className="w-full bg-gradient-luxury text-white py-4 rounded-lg font-semibold hover:shadow-luxury transition-all"
-              >
-                Confirm Reservation
-              </button>
-            </form>
-          </motion.div>
-
-          {/* Info */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.2 }}
-            className="space-y-6"
-          >
-            <div className="bg-white p-6 rounded-2xl shadow-soft">
-              <h3 className="font-playfair font-bold text-xl mb-3">Restaurant Hours</h3>
-              <div className="space-y-2 text-gray-600">
-                <p>Monday - Thursday: 11:00 AM - 11:00 PM</p>
-                <p>Friday - Saturday: 11:00 AM - 12:00 AM</p>
-                <p>Sunday: 11:00 AM - 10:00 PM</p>
+                <label className="block text-xs text-gray-500 mb-1.5 font-medium">Seating</label>
+                <select value={form.seating} onChange={e => setForm({...form, seating: e.target.value})} className={inputClass('seating')}>
+                  {SEATING.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
               </div>
             </div>
+          </div>
 
-            <div className="bg-gradient-luxury text-white p-6 rounded-2xl shadow-luxury">
-              <h3 className="font-playfair font-bold text-xl mb-3">Special Occasions</h3>
-              <p>Celebrate your special moments with our premium dining experience. We offer exclusive arrangements for birthdays, anniversaries, and corporate events.</p>
+          {/* Occasion & Notes */}
+          <div className="p-8">
+            <h2 className="font-semibold text-gray-900 dark:text-white mb-5 text-lg">Special Preferences</h2>
+            <div className="mb-4">
+              <label className="block text-xs text-gray-500 mb-2 font-medium">Occasion</label>
+              <div className="flex flex-wrap gap-2">
+                {OCCASIONS.map(occ => (
+                  <button key={occ} type="button" onClick={() => setForm({...form, occasion: form.occasion === occ ? '' : occ})}
+                    className={`px-4 py-2 rounded-full text-xs font-medium border transition-all ${
+                      form.occasion === occ ? 'bg-gradient-luxury text-white border-transparent' : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-primary'
+                    }`}>
+                    {occ}
+                  </button>
+                ))}
+              </div>
             </div>
-
-            <div className="bg-white p-6 rounded-2xl shadow-soft">
-              <h3 className="font-playfair font-bold text-xl mb-3">Cancellation Policy</h3>
-              <p className="text-gray-600">Free cancellation up to 24 hours before reservation time.</p>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1.5 font-medium flex items-center gap-1"><MessageSquare size={12} /> Special Instructions</label>
+              <textarea value={form.instructions} onChange={e => setForm({...form, instructions: e.target.value})}
+                placeholder="Dietary requirements, decorations, wheelchair access..."
+                rows={3} className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm focus:outline-none focus:border-secondary resize-none text-gray-900 dark:text-white" />
             </div>
-          </motion.div>
-        </div>
+            <motion.button whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.99 }}
+              type="submit" disabled={submitting}
+              className="w-full mt-6 flex items-center justify-center gap-2 bg-gradient-luxury text-white font-bold py-4 rounded-xl hover:opacity-90 disabled:opacity-60">
+              {submitting ? <><Loader2 size={18} className="animate-spin" /> Submitting...</> : <>Reserve Table for {form.guests}</>}
+            </motion.button>
+          </div>
+        </form>
       </div>
     </div>
   )

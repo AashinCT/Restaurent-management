@@ -1,256 +1,228 @@
-# RestaurantHub - Premium Restaurant Management System UI
+# 🍽️ RestaurantHub – AI-Powered Restaurant Management System
 
-A modern, luxury restaurant management system built with React, featuring both customer portal and admin dashboard. This is a **UI-only** implementation with mock data.
+A production-ready, full-stack MERN application with a premium customer portal and a feature-rich admin dashboard.
 
-## 🎨 Features
+---
+
+## ✨ Features
 
 ### Customer Portal
-- **Landing Page** - Cinematic hero section with parallax scrolling
-- **Menu Page** - Modern grid layout with search, filter, and category tabs
-- **Food Details** - Detailed product pages with ingredients and reviews
-- **Shopping Cart** - Beautiful cart management
-- **Checkout** - Multi-step checkout process
-- **Order Tracking** - Real-time order status with timeline
-- **Reservation** - Elegant table reservation system
-- **Gallery** - Masonry grid for restaurant photos
-- **Reviews** - Customer testimonials showcase
-- **User Dashboard** - Profile, orders, favorites, loyalty points
-- **Order History** - Complete order timeline
-- **AI Chatbot** - Floating chat window with suggestions
+| Feature | Details |
+|---------|---------|
+| Authentication | Register, Login, JWT, protected routes |
+| Home Page | Hero banner, featured dishes, today's special, testimonials, contact |
+| Menu | Categories, search, filters, sort, pagination, veg/non-veg badges |
+| Food Details | Full details, ingredients, spice level, reviews |
+| Cart | Add/remove/update qty, coupon codes, GST, delivery charge, grand total |
+| Checkout | Address, delivery type, payment method, order placement |
+| Order Tracking | Live 7-step status progress bar, order details |
+| Reservations | Full form (date, time, guests, occasion, seating), status display |
+| Reviews | Star rating, review form, public approved reviews |
+| User Dashboard | Profile edit, loyalty points, stats, recent orders |
+| Order History | Past orders, expand details, reorder, cancel |
+| Favorites | Save / remove dishes, quick add to cart |
+| Notifications | Notification centre with read/unread, delete |
+| Gallery | Filterable masonry grid with lightbox |
+| AI Chatbot | Context-aware responses for menu, offers, timings, FAQs |
 
 ### Admin Dashboard
-- **Analytics Dashboard** - Revenue, orders, customers, reservations metrics
-- **Menu Management** - Add, edit, delete food items
-- **Orders Management** - Track and manage all orders
-- **Reservation Management** - Calendar and reservation tracking
-- **Offers Management** - Create and manage promotional offers
-- **Inventory Management** - Track ingredient stock levels
-- **Delivery Dashboard** - Real-time delivery tracking
-- **Customer Management** - View customer details and history
-- **Review Management** - Approve and manage customer reviews
-- **Kitchen Display System** - Real-time order queue for kitchen
-- **Reports & Analytics** - Detailed business analytics and charts
+| Feature | Details |
+|---------|---------|
+| Dashboard | Live stats, weekly revenue chart, order type pie, recent orders |
+| Menu Management | Add/edit/delete food, toggle availability, image URL, spice level |
+| Orders Management | View all orders, advance status in one click, order detail modal |
+| Reservations | Approve/reject/complete reservations, detail view |
+| Customers | View all users, block/unblock, profile modal |
+| Reviews | Approve/reject/delete reviews, filter by status |
+| Offers & Coupons | Create/edit/delete coupons, percent or flat discount, expiry |
+| Inventory | Track stock levels, low/out-of-stock alerts, inline edit |
+| Delivery Dashboard | Partner status, active deliveries, ETA |
+| Kitchen Display (KDS) | 4-column Kanban board, drag-free advance, urgent timer |
+| Reports | Revenue area chart, orders bar chart, category pie, top foods table, CSV export |
 
-## 🛠 Tech Stack
+---
 
-- **React 18** - UI library
-- **Vite** - Build tool
-- **Tailwind CSS** - Styling
-- **Framer Motion** - Animations
-- **React Router DOM** - Routing
-- **Recharts** - Data visualization
-- **React Hook Form** - Form management
-- **React Icons & Lucide React** - Icon libraries
-- **Swiper** - Carousel functionality
+## 🛠️ Tech Stack
 
-## 🎯 Design System
+**Frontend** — React 18, React Router v6, Tailwind CSS, Framer Motion, Recharts, Axios, React Hot Toast, TanStack Query, Redux Toolkit
 
-### Color Palette
-- **Primary**: #6D071A (Deep Red)
-- **Secondary**: #D4AF37 (Gold)
-- **Accent**: #FF7A00 (Orange)
-- **Success**: #00C853 (Green)
-- **Warning**: #FFB300 (Amber)
-- **Danger**: #FF3D57 (Red)
+**Backend** — Node.js, Express, Socket.IO, Helmet, express-rate-limit, Multer, JWT, bcryptjs
 
-### Typography
-- **Headings**: Playfair Display (Serif)
-- **Body**: Poppins (Sans-serif)
-- **Buttons**: Inter (Sans-serif)
+**Database** — MongoDB (Mongoose ODM)
 
-### Animations & Effects
-- Glassmorphism cards with blur effects
-- Fade-up/down/left/right animations
-- Scale and zoom animations
-- Floating elements
-- Smooth page transitions
-- Hover effects on interactive elements
+---
+
+## 🚀 Quick Start
+
+### 1. Clone & install
+
+```bash
+git clone <your-repo-url>
+cd restauranthub
+npm install
+```
+
+### 2. Configure environment
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and set at minimum:
+
+```env
+MONGODB_URI=mongodb+srv://<user>:<pass>@cluster0.xxxxx.mongodb.net/restauranthub
+JWT_SECRET=your_very_long_random_secret_here
+```
+
+### 3. Seed the database
+
+```bash
+npm run seed
+```
+
+This creates:
+- **Admin** → `admin@restauranthub.com` / `admin123`
+- **Customer** → `customer@restauranthub.com` / `customer123`
+- 30 food items, 5 reviews, 3 sample reservations
+
+### 4. Run (frontend + backend together)
+
+```bash
+npm start
+```
+
+| Service | URL |
+|---------|-----|
+| Frontend | http://localhost:5173 |
+| Backend API | http://localhost:3000/api |
+| Health check | http://localhost:3000/api/health |
+
+---
 
 ## 📁 Project Structure
 
 ```
-src/
-├── assets/                 # Images, icons, etc.
-├── components/
-│   ├── common/            # Navbar, Footer, Chatbot, etc.
-│   ├── customer/          # Customer-specific components
-│   └── admin/             # Admin-specific components
-├── layouts/
-│   ├── CustomerLayout.jsx
-│   └── AdminLayout.jsx
-├── pages/
-│   ├── customer/          # Customer pages
-│   └── admin/             # Admin pages
-├── styles/
-│   └── index.css
-├── App.jsx
-└── main.jsx
+restauranthub/
+├── server/
+│   ├── models/          # Mongoose schemas (User, Food, Order, Reservation, Review)
+│   ├── routes/          # Express routers (auth, foods, orders, reservations, reviews, users)
+│   ├── middleware/       # JWT auth (verifyToken, adminOnly, customerOnly)
+│   ├── uploads/         # Local file uploads
+│   ├── db.js            # MongoDB connection
+│   ├── seed.js          # Database seeder
+│   └── server-v2.js     # Main Express + Socket.IO server
+│
+├── src/
+│   ├── context/         # AuthContext, CartContext
+│   ├── utils/           # Axios API client (api.js)
+│   ├── layouts/         # CustomerLayout, AdminLayout
+│   ├── components/
+│   │   ├── common/      # Navbar, Footer, Chatbot
+│   │   └── admin/       # AdminSidebar, AdminTopbar
+│   └── pages/
+│       ├── auth/        # LoginPage, RegisterPage
+│       ├── customer/    # 13 customer pages
+│       └── admin/       # 11 admin pages
+│
+├── .env.example
+├── vite.config.js       # Vite + /api proxy
+├── tailwind.config.js   # Custom design tokens
+└── package.json
 ```
-
-## 🚀 Getting Started
-
-### Installation
-
-```bash
-# Clone the repository
-git clone <repository-url>
-
-# Navigate to project directory
-cd Restaurent-management
-
-# Install dependencies
-npm install
-```
-
-### Development
-
-```bash
-# Start development server
-npm run dev
-```
-
-The application will open at `http://localhost:5173/`
-
-### Production Build
-
-```bash
-# Build for production
-npm run build
-
-# Preview production build
-npm run preview
-```
-
-## 🌓 Dark Mode
-
-The application supports both light and dark modes. Toggle the theme using the moon/sun icon in the navbar or admin topbar.
-
-### Theme Switching
-- Dark mode is stored in localStorage
-- Automatically applies `dark` class to document root
-- All components support both themes
-
-## 📱 Responsive Design
-
-The UI is fully responsive with dedicated layouts for:
-- **Desktop** (1024px+)
-- **Tablet** (768px - 1023px)
-- **Mobile** (< 768px)
-
-Mobile features include:
-- Bottom navigation
-- Responsive drawer
-- Floating action buttons
-- Touch-friendly interactions
-
-## 🎬 Key Animations
-
-- **Page Transitions** - Smooth fade and slide animations
-- **Hover Effects** - Scale and shadow changes
-- **Scroll Reveals** - Elements animate on viewport entry
-- **Loading States** - Skeleton loaders and shimmer effects
-- **Button Ripples** - Interactive button feedback
-- **Floating Elements** - Continuous subtle animations
-
-## 📊 Mock Data
-
-All data is currently mocked using local state. To integrate with a backend:
-
-1. Replace mock data with API calls
-2. Update Redux/Context for state management
-3. Add authentication logic
-4. Implement form submissions
-
-## 🔄 Routing
-
-### Customer Routes
-- `/` - Home
-- `/menu` - Menu page
-- `/food/:id` - Food details
-- `/cart` - Shopping cart
-- `/checkout` - Checkout
-- `/order-tracking/:orderId` - Order tracking
-- `/reservation` - Reservations
-- `/gallery` - Gallery
-- `/reviews` - Reviews
-- `/dashboard` - User dashboard
-- `/orders` - Order history
-- `/favorites` - Favorites
-- `/notifications` - Notifications
-
-### Admin Routes
-- `/admin` - Dashboard
-- `/admin/menu` - Menu management
-- `/admin/orders` - Orders
-- `/admin/reservations` - Reservations
-- `/admin/offers` - Offers
-- `/admin/inventory` - Inventory
-- `/admin/delivery` - Delivery tracking
-- `/admin/customers` - Customer management
-- `/admin/reviews` - Review management
-- `/admin/kitchen` - Kitchen display
-- `/admin/reports` - Reports
-
-## 🎨 Component Examples
-
-### Using Framer Motion Animations
-
-```jsx
-<motion.div
-  initial={{ opacity: 0, y: 20 }}
-  animate={{ opacity: 1, y: 0 }}
-  transition={{ duration: 0.5 }}
-  whileHover={{ scale: 1.05 }}
->
-  Content here
-</motion.div>
-```
-
-### Dark Mode Usage
-
-```jsx
-<div className={darkMode ? 'bg-dark-bg text-dark-text' : 'bg-light-bg text-light-text'}>
-  Content
-</div>
-```
-
-## 📈 Performance Optimization
-
-The build includes:
-- Code splitting suggestions
-- Lazy loading for routes
-- Optimized bundle size (~783KB gzipped)
-- CSS optimization with Tailwind
-- Efficient re-renders with React
-
-## 🎯 Future Enhancements
-
-- Backend integration with Node.js/Express
-- Database connectivity (MongoDB)
-- User authentication (JWT)
-- Payment gateway integration
-- Real-time notifications
-- Email services
-- SMS notifications
-- Analytics tracking
-- SEO optimization
-
-## 📝 License
-
-This project is provided as-is for restaurant management purposes.
-
-## 👨‍💻 Development Notes
-
-- **No Backend**: This is a UI-only implementation
-- **Mock Data**: All data is hardcoded for demonstration
-- **Database**: Not connected - implement your own backend
-- **Authentication**: Not implemented - add your own auth system
-- **APIs**: Not implemented - create your own API endpoints
-
-## 🤝 Support
-
-For issues or questions, please create an issue in the repository.
 
 ---
 
-**Built with ❤️ for premium restaurant experiences**
+## 🔐 API Reference
+
+### Auth
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| POST | `/api/auth/register` | — | Create account |
+| POST | `/api/auth/login` | — | Login, returns JWT |
+| GET | `/api/auth/me` | ✅ | Current user profile |
+| PUT | `/api/auth/profile` | ✅ | Update name/phone |
+| POST | `/api/auth/favorites/:id` | ✅ | Add to favourites |
+| DELETE | `/api/auth/favorites/:id` | ✅ | Remove favourite |
+
+### Foods
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/api/foods` | — | List (search, category, sortBy) |
+| GET | `/api/foods/:id` | — | Single food item |
+| GET | `/api/foods/featured/list` | — | Top-rated items |
+| POST | `/api/foods` | 🔒 Admin | Create item |
+| PUT | `/api/foods/:id` | 🔒 Admin | Update item |
+| DELETE | `/api/foods/:id` | 🔒 Admin | Delete item |
+
+### Orders
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| POST | `/api/orders` | — | Place order |
+| GET | `/api/orders/my-orders` | ✅ | Customer's orders |
+| GET | `/api/orders/:id` | ✅ | Single order |
+| GET | `/api/orders` | 🔒 Admin | All orders |
+| PUT | `/api/orders/:id/status` | 🔒 Admin | Update status |
+| PUT | `/api/orders/:id/cancel` | ✅ | Cancel order |
+
+### Reservations
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| POST | `/api/reservations` | — | Submit reservation |
+| GET | `/api/reservations` | 🔒 Admin | All reservations |
+| PUT | `/api/reservations/:id/status` | 🔒 Admin | Approve/reject |
+
+### Reviews
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/api/reviews` | — | Approved reviews |
+| POST | `/api/reviews` | — | Submit review |
+| PUT | `/api/reviews/:id` | 🔒 Admin | Approve/reject |
+| DELETE | `/api/reviews/:id` | 🔒 Admin | Delete review |
+
+---
+
+## 🏗️ Build for Production
+
+```bash
+npm run build       # outputs to dist/
+npm run server:start  # starts backend only
+```
+
+---
+
+## 🧪 Coupon Codes (Demo)
+
+| Code | Discount | Min Order |
+|------|----------|-----------|
+| `WELCOME20` | 20% off | ₹200 |
+| `FLAT100` | ₹100 off | ₹500 |
+| `SAVE50` | ₹50 off | None |
+
+---
+
+## 📦 Environment Variables
+
+See `.env.example` for the full list. Required to run:
+
+```env
+MONGODB_URI=...      # MongoDB Atlas connection string
+JWT_SECRET=...       # Random 32+ char string
+```
+
+Optional integrations: Cloudinary (images), Razorpay (payments), OpenAI/Gemini (chatbot), Firebase (push notifications), Nodemailer (email).
+
+---
+
+## 🎨 Design System
+
+| Token | Value |
+|-------|-------|
+| Primary (Burgundy) | `#6D071A` |
+| Secondary (Gold) | `#D4AF37` |
+| Accent (Orange) | `#FF7A00` |
+| Light BG | `#FFF8F0` |
+| Dark BG | `#111111` |
+| Fonts | Playfair Display (headings), Poppins (body) |
+
+Dark mode is toggled via a button in Navbar/Topbar and persisted to `localStorage`.

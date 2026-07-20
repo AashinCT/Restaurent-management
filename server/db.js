@@ -1,40 +1,67 @@
 import mongoose from 'mongoose'
 import dotenv from 'dotenv'
-
 dotenv.config()
 
 const MONGODB_URI = process.env.MONGODB_URI
-const DB_NAME = process.env.DB_NAME || 'restauranthub'
 
 if (!MONGODB_URI) {
-  console.error('❌ MONGODB_URI not found in .env file')
+  console.error('❌  MONGODB_URI is not defined in .env')
+  console.error('    Copy .env.example → .env and fill in your Atlas connection string.')
   process.exit(1)
 }
 
-export async function connectDB() {
-  try {
-    console.log('🔗 Connecting to MongoDB...')
-    
-    await mongoose.connect(MONGODB_URI, {
-      dbName: DB_NAME,
-      maxPoolSize: 10,
-      serverSelectionTimeoutMS: 5000,
-    })
-    
-    console.log('✅ Connected to MongoDB successfully!')
-    console.log(`📦 Database: ${DB_NAME}`)
-    
-    return mongoose.connection
-  } catch (error) {
-    console.error('❌ MongoDB Connection Error:', error.message)
-    console.error('   Ensure your MongoDB URI is correct and network access is enabled')
-    process.exit(1)
+const OPTIONS = {
+  maxPoolSize: 10,
+  serverSelectionTimeoutMS: 30000,
+  socketTimeoutMS: 45000,
+  connectTimeoutMS: 30000,
+}
+
+export async function connectDB(retries = 5) {
+  // Demo mode - if DEMO_MODE is set, skip database
+  if (process.env.DEMO_MODE === 'true') {
+    console.log('📌  Demo Mode: Running without database connection')
+    return null
+  }
+
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      await mongoose.connect(MONGODB_URI, OPTIONS)
+      const host = mongoose.connection.host
+      console.log(`✅  MongoDB connected → ${host}`)
+      return mongoose.connection
+    } catch (err) {
+      const isLast = attempt === retries
+      console.error(`❌  MongoDB attempt ${attempt}/${retries} failed: ${err.message}`)
+
+      if (err.message.includes('whitelist') || err.message.includes('IP')) {
+        console.error('')
+        console.error('  ⚠️  Your IP is not whitelisted in MongoDB Atlas.')
+        console.error('  👉  Fix: cloud.mongodb.com → Security → Network Access')
+        console.error('       → Add IP Address → Allow Access From Anywhere (0.0.0.0/0)')
+        console.error('')
+      }
+
+      if (isLast) {
+        console.error('💀  All connection attempts exhausted.')
+        console.error('    You can run with DEMO_MODE=true to start without database.')
+        process.exit(1)
+      }
+
+      const delay = attempt * 3000
+      console.log(`⏳  Retrying in ${delay / 1000}s…`)
+      await new Promise(r => setTimeout(r, delay))
+    }
   }
 }
 
 export function disconnectDB() {
   mongoose.disconnect()
-  console.log('🔌 Disconnected from MongoDB')
+  console.log('🔌  MongoDB disconnected')
 }
+
+mongoose.connection.on('disconnected', () => console.warn('⚠️   MongoDB disconnected'))
+mongoose.connection.on('reconnected',  () => console.log('🔄  MongoDB reconnected'))
+mongoose.connection.on('error',        err => console.error('❌  MongoDB error:', err.message))
 
 export default mongoose

@@ -1,111 +1,111 @@
-import { Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { Link, useLocation } from 'react-router-dom'
+import { motion, AnimatePresence } from 'framer-motion'
 import {
-  LayoutDashboard, UtensilsCrossed, ShoppingCart, Calendar, Gift,
-  Package, Truck, Users, MessageSquare, ChefHat, BarChart3, ChevronRight
+  LayoutDashboard, UtensilsCrossed, ShoppingBag, CalendarDays,
+  Tag, Package, Truck, Users, Star, ChefHat, BarChart3,
+  ChevronLeft, Utensils
 } from 'lucide-react'
 
+const navItems = [
+  { label: 'Dashboard', icon: <LayoutDashboard size={18} />, href: '/admin' },
+  { label: 'Menu', icon: <UtensilsCrossed size={18} />, href: '/admin/menu' },
+  { label: 'Orders', icon: <ShoppingBag size={18} />, href: '/admin/orders' },
+  { label: 'Reservations', icon: <CalendarDays size={18} />, href: '/admin/reservations' },
+  { label: 'Offers & Coupons', icon: <Tag size={18} />, href: '/admin/offers' },
+  { label: 'Inventory', icon: <Package size={18} />, href: '/admin/inventory' },
+  { label: 'Delivery', icon: <Truck size={18} />, href: '/admin/delivery' },
+  { label: 'Customers', icon: <Users size={18} />, href: '/admin/customers' },
+  { label: 'Reviews', icon: <Star size={18} />, href: '/admin/reviews' },
+  { label: 'Kitchen Display', icon: <ChefHat size={18} />, href: '/admin/kitchen' },
+  { label: 'Reports', icon: <BarChart3 size={18} />, href: '/admin/reports' },
+]
+
 export default function AdminSidebar({ open, setOpen, darkMode }) {
-  const menuItems = [
-    { name: 'Dashboard', icon: LayoutDashboard, href: '/admin', badge: null },
-    { name: 'Menu Management', icon: UtensilsCrossed, href: '/admin/menu', badge: null },
-    { name: 'Orders', icon: ShoppingCart, href: '/admin/orders', badge: '12' },
-    { name: 'Reservations', icon: Calendar, href: '/admin/reservations', badge: '5' },
-    { name: 'Offers', icon: Gift, href: '/admin/offers', badge: null },
-    { name: 'Inventory', icon: Package, href: '/admin/inventory', badge: null },
-    { name: 'Delivery', icon: Truck, href: '/admin/delivery', badge: null },
-    { name: 'Customers', icon: Users, href: '/admin/customers', badge: null },
-    { name: 'Reviews', icon: MessageSquare, href: '/admin/reviews', badge: null },
-    { name: 'Kitchen Display', icon: ChefHat, href: '/admin/kitchen', badge: '8' },
-    { name: 'Reports', icon: BarChart3, href: '/admin/reports', badge: null },
-  ]
-
-  const sidebarVariants = {
-    open: { x: 0 },
-    closed: { x: '-100%' }
-  }
-
-  const itemVariants = {
-    hidden: { opacity: 0, x: -20 },
-    visible: (i) => ({
-      opacity: 1,
-      x: 0,
-      transition: { delay: i * 0.05 }
-    })
-  }
+  const location = useLocation()
 
   return (
     <>
-      {/* Mobile Overlay */}
-      {open && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={() => setOpen(false)}
-          className="fixed inset-0 bg-black/50 z-30 md:hidden"
-        />
-      )}
+      {/* Mobile overlay */}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 z-20 lg:hidden"
+            onClick={() => setOpen(false)}
+          />
+        )}
+      </AnimatePresence>
 
-      {/* Sidebar */}
-      <motion.div
-        variants={sidebarVariants}
-        initial="closed"
-        animate={open ? 'open' : 'closed'}
-        transition={{ duration: 0.3 }}
-        className={`fixed md:relative w-64 h-screen flex flex-col z-40 ${
-          darkMode ? 'bg-gray-900 text-white' : 'bg-gray-900 text-white'
-        }`}
+      <motion.aside
+        initial={false}
+        animate={{ width: open ? 240 : 64 }}
+        transition={{ duration: 0.25, ease: 'easeInOut' }}
+        className={`relative shrink-0 flex flex-col overflow-hidden z-30 ${
+          darkMode ? 'bg-gray-950 border-gray-800' : 'bg-gray-900 border-gray-700'
+        } border-r h-full`}
       >
         {/* Logo */}
-        <div className="p-6 border-b border-gray-800">
-          <h2 className="text-2xl font-playfair font-bold bg-gradient-luxury bg-clip-text text-transparent">
-            RestaurantHub
-          </h2>
-          <p className="text-xs text-gray-400 mt-1">Admin Dashboard</p>
+        <div className="flex items-center h-16 px-4 shrink-0 border-b border-white/10">
+          <div className="w-8 h-8 bg-gradient-luxury rounded-lg flex items-center justify-center shrink-0">
+            <Utensils size={16} className="text-white" />
+          </div>
+          <AnimatePresence>
+            {open && (
+              <motion.span
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -10 }}
+                className="ml-3 text-white font-playfair font-bold text-base whitespace-nowrap"
+              >
+                RestaurantHub
+              </motion.span>
+            )}
+          </AnimatePresence>
         </div>
 
-        {/* Menu Items */}
-        <nav className="flex-1 overflow-y-auto p-4 space-y-2">
-          {menuItems.map((item, idx) => (
-            <motion.div key={item.name} custom={idx} variants={itemVariants} initial="hidden" animate="visible">
+        {/* Nav Items */}
+        <nav className="flex-1 py-4 overflow-y-auto overflow-x-hidden">
+          {navItems.map(item => {
+            const active = location.pathname === item.href
+            return (
               <Link
+                key={item.href}
                 to={item.href}
-                onClick={() => setOpen(false)}
-                className={`flex items-center justify-between px-4 py-3 rounded-lg transition-all duration-300 group hover:bg-primary hover:shadow-lg ${
-                  darkMode ? 'hover:text-white' : 'text-gray-300 hover:text-white'
+                title={!open ? item.label : undefined}
+                className={`flex items-center gap-3 mx-2 my-0.5 px-3 py-2.5 rounded-lg transition-all duration-200 group ${
+                  active
+                    ? 'bg-gradient-luxury text-white shadow-md'
+                    : 'text-gray-400 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <div className="flex items-center space-x-3">
-                  <item.icon size={20} className="group-hover:scale-110 transition-transform" />
-                  <span className="font-poppins text-sm font-medium">{item.name}</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  {item.badge && (
-                    <span className="bg-danger text-white text-xs font-bold px-2 py-1 rounded-full">
-                      {item.badge}
-                    </span>
+                <span className="shrink-0">{item.icon}</span>
+                <AnimatePresence>
+                  {open && (
+                    <motion.span
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="text-sm font-medium whitespace-nowrap"
+                    >
+                      {item.label}
+                    </motion.span>
                   )}
-                  <ChevronRight size={16} className="opacity-0 group-hover:opacity-100 transition-opacity" />
-                </div>
+                </AnimatePresence>
               </Link>
-            </motion.div>
-          ))}
+            )
+          })}
         </nav>
 
-        {/* Footer */}
-        <div className={`p-4 border-t ${darkMode ? 'border-gray-800' : 'border-gray-700'}`}>
-          <div className="flex items-center space-x-3 p-3 rounded-lg bg-gray-800">
-            <div className="w-10 h-10 rounded-full bg-gradient-luxury flex items-center justify-center text-white font-bold">
-              AD
-            </div>
-            <div>
-              <p className="text-sm font-semibold">Admin User</p>
-              <p className="text-xs text-gray-400">admin@restauranthub.com</p>
-            </div>
-          </div>
-        </div>
-      </motion.div>
+        {/* Collapse Button */}
+        <button
+          onClick={() => setOpen(!open)}
+          className="absolute -right-3 top-20 w-6 h-6 bg-gray-700 hover:bg-gray-600 border border-gray-600 rounded-full flex items-center justify-center text-gray-300 hover:text-white transition-all shadow-md"
+        >
+          <motion.span animate={{ rotate: open ? 0 : 180 }} transition={{ duration: 0.25 }}>
+            <ChevronLeft size={12} />
+          </motion.span>
+        </button>
+      </motion.aside>
     </>
   )
 }
