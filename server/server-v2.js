@@ -164,7 +164,7 @@ app.post('/api/upload-multiple', upload.array('images', 10), (req, res) => {
 // ─────────────────────────────────────────────────────────
 // API Routes
 // ─────────────────────────────────────────────────────────
-app.use('/api/auth', authLimiter, authRoutes)
+app.use('/api/auth', authRoutes)
 app.use('/api/foods', foodRoutes)
 app.use('/api/orders', orderRoutes)
 app.use('/api/reservations', reservationRoutes)

@@ -7,8 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "server:dev": "nodemon server/server-v2.js",
-    "server:start": "node server/server-v2.js",
+    "server:dev": "nodemon server/server-mock.js",
+    "server:start": "node server/server-mock.js",
     "seed": "node server/seed.js",
     "start": "concurrently \"npm run dev\" \"npm run server:dev\""
   },

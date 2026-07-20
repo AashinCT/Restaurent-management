@@ -95,7 +95,8 @@ export function AuthProvider({ children }) {
       toast.success('Account created successfully!')
       return { success: true, user: data.user }
     } catch (err) {
-      const msg = err.response?.data?.error || 'Registration failed'
+      const msg = err.response?.data?.error || err.message || 'Registration failed'
+      console.error('Registration error:', msg)
       toast.error(msg)
       return { success: false, error: msg }
     }
