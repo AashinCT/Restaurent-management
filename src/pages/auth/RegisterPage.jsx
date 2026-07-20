@@ -30,9 +30,18 @@ export default function RegisterPage() {
     e.preventDefault()
     if (!validate()) return
     setLoading(true)
-    const result = await register({ name: form.name, email: form.email, phone: form.phone, password: form.password })
-    setLoading(false)
-    if (result.success) navigate('/')
+    try {
+      const result = await register({ name: form.name, email: form.email, phone: form.phone, password: form.password })
+      setLoading(false)
+      if (result?.success) {
+        navigate('/')
+      } else {
+        console.error('Registration failed:', result?.error)
+      }
+    } catch (error) {
+      setLoading(false)
+      console.error('Registration error:', error)
+    }
   }
 
   const field = (key, label, icon, type = 'text', placeholder = '') => (
