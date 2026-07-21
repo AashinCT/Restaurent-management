@@ -44,8 +44,8 @@ export async function connectDB(retries = 5) {
 
       if (isLast) {
         console.error('💀  All connection attempts exhausted.')
-        console.error('    You can run with DEMO_MODE=true to start without database.')
-        process.exit(1)
+        console.warn('⚠️   Continuing without database in DEMO mode...')
+        return null  // Allow server to continue without database
       }
 
       const delay = attempt * 3000
