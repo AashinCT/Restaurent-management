@@ -147,7 +147,7 @@ app.post('/api/upload', upload.single('image'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file uploaded' })
   res.json({
     success: true,
-    url: `${process.env.API_URL || 'http://localhost:3000'}/uploads/${req.file.filename}`,
+    url: `${process.env.API_URL || 'http://localhost:3001'}/uploads/${req.file.filename}`,
     filename: req.file.filename,
   })
 })
@@ -155,7 +155,7 @@ app.post('/api/upload', upload.single('image'), (req, res) => {
 app.post('/api/upload-multiple', upload.array('images', 10), (req, res) => {
   if (!req.files?.length) return res.status(400).json({ error: 'No files uploaded' })
   const files = req.files.map(f => ({
-    url: `${process.env.API_URL || 'http://localhost:3000'}/uploads/${f.filename}`,
+    url: `${process.env.API_URL || 'http://localhost:3001'}/uploads/${f.filename}`,
     filename: f.filename,
   }))
   res.json({ success: true, files })
@@ -164,7 +164,7 @@ app.post('/api/upload-multiple', upload.array('images', 10), (req, res) => {
 // ─────────────────────────────────────────────────────────
 // API Routes
 // ─────────────────────────────────────────────────────────
-app.use('/api/auth', authRoutes)
+app.use('/api/auth', authLimiter, authRoutes)
 app.use('/api/foods', foodRoutes)
 app.use('/api/orders', orderRoutes)
 app.use('/api/reservations', reservationRoutes)
