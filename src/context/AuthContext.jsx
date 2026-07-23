@@ -2,7 +2,7 @@ import { createContext, useContext, useReducer, useEffect, useCallback } from 'r
 import axios from 'axios'
 import toast from 'react-hot-toast'
 
-const API_BASE = 'http://localhost:3000/api'
+const API_BASE = 'http://localhost:3001/api'
 
 const AuthContext = createContext(null)
 

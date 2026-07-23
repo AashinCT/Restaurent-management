@@ -6,7 +6,7 @@ import jwt from 'jsonwebtoken'
 dotenv.config()
 
 const app = express()
-const PORT = process.env.PORT || 3000
+const PORT = process.env.PORT || 3001
 
 // In-memory user storage
 const users = new Map()
@@ -34,7 +34,7 @@ users.set('customer@restauranthub.com', {
 
 // Middleware
 app.use(cors({
-  origin: process.env.CORS_ORIGIN || '*',
+  origin: [process.env.CORS_ORIGIN || 'http://localhost:5173', 'http://localhost:5173', 'http://localhost:5174'],
   credentials: true,
 }))
 app.use(express.json())
@@ -285,7 +285,7 @@ app.listen(PORT, () => {
 ║       🚀 RestaurantHub Server Started                      ║
 ╚════════════════════════════════════════════════════════════╝
 📍 API URL:        http://localhost:${PORT}
-🔗 CORS Origin:    http://localhost:5173
+🔗 CORS Origin:    ${process.env.CORS_ORIGIN || 'http://localhost:5173'}
 📦 Mode:           PRODUCTION (With JWT)
 ✅ Status:         Ready
 
