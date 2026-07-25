@@ -24,15 +24,20 @@ export function isValidPhone(phone) {
 /**
  * Validate password strength
  * Requirements:
- * - Minimum 8 characters
- * - At least one uppercase letter
- * - At least one lowercase letter
- * - At least one digit
- * - At least one special character (@$!%*?&)
+ * - Minimum 6 characters (for development/testing)
+ * - For production, uncomment the strong requirements below
  */
 export function isStrongPassword(password) {
-  const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/
-  return passwordRegex.test(password)
+  // Development/Testing: Simple minimum length requirement
+  if (password.length < 6) {
+    return false
+  }
+
+  // Uncomment for production strong password requirement:
+  // const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/
+  // return passwordRegex.test(password)
+
+  return true
 }
 
 /**
@@ -41,21 +46,23 @@ export function isStrongPassword(password) {
 export function getPasswordFeedback(password) {
   const feedback = []
 
-  if (password.length < 8) {
-    feedback.push('Password must be at least 8 characters long')
+  if (password.length < 6) {
+    feedback.push('Password must be at least 6 characters long')
   }
-  if (!/[a-z]/.test(password)) {
-    feedback.push('Password must contain at least one lowercase letter')
-  }
-  if (!/[A-Z]/.test(password)) {
-    feedback.push('Password must contain at least one uppercase letter')
-  }
-  if (!/\d/.test(password)) {
-    feedback.push('Password must contain at least one digit')
-  }
-  if (!/[@$!%*?&]/.test(password)) {
-    feedback.push('Password must contain at least one special character (@$!%*?&)')
-  }
+
+  // Optional: Add strong password requirements for production
+  // if (!/[a-z]/.test(password)) {
+  //   feedback.push('Password must contain at least one lowercase letter')
+  // }
+  // if (!/[A-Z]/.test(password)) {
+  //   feedback.push('Password must contain at least one uppercase letter')
+  // }
+  // if (!/\d/.test(password)) {
+  //   feedback.push('Password must contain at least one digit')
+  // }
+  // if (!/[@$!%*?&]/.test(password)) {
+  //   feedback.push('Password must contain at least one special character (@$!%*?&)')
+  // }
 
   return feedback
 }

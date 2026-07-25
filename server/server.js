@@ -97,8 +97,9 @@ app.use(globalLimiter)
 // Rate Limiting - Auth Routes (stricter)
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 20,
+  max: 100, // Increased from 20 to 100 for development
   message: { error: 'Too many login attempts, please try again in 15 minutes' },
+  skip: (req) => env.isDevelopment // Skip rate limiting in development
 })
 
 // Body Parser

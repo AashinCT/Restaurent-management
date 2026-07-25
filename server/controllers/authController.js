@@ -32,7 +32,15 @@ export async function register(req, res, next) {
     // Validate input
     const validationErrors = validateRegistration({ name, email, password, phone })
     if (validationErrors) {
-      throw new ValidationError('Validation failed', Object.values(validationErrors))
+      const errorMessages = Object.entries(validationErrors)
+        .map(([field, msg]) => `${field}: ${msg}`)
+        .join(', ')
+      return res.status(400).json({
+        success: false,
+        message: 'Validation failed',
+        errors: validationErrors,
+        errorDetail: errorMessages
+      })
     }
 
     // Check if user already exists
@@ -54,18 +62,32 @@ export async function register(req, res, next) {
     // Generate email verification token
     const emailVerificationToken = user.generateEmailVerificationToken()
 
-    await user.save()
+    // Save user with error handling
+    try {
+      await user.save()
+    } catch (saveError) {
+      console.error('❌ User save error:', saveError.message)
+      throw saveError
+    }
 
-    // Send verification email
+    // Send verification email (non-blocking)
     if (env.nodeEnv !== 'development') {
-      await emailService.sendEmailVerification(user, emailVerificationToken)
+      try {
+        await emailService.sendEmailVerification(user, emailVerificationToken)
+      } catch (emailError) {
+        console.warn('⚠️  Email verification email failed (non-blocking):', emailError.message)
+      }
     }
 
     // Generate tokens
     const { accessToken, refreshToken } = generateTokenPair(user._id.toString(), user.role)
 
-    // Send welcome email
-    await emailService.sendWelcomeEmail(user)
+    // Send welcome email (non-blocking)
+    try {
+      await emailService.sendWelcomeEmail(user)
+    } catch (emailError) {
+      console.warn('⚠️  Welcome email failed (non-blocking):', emailError.message)
+    }
 
     res.status(201).json({
       success: true,

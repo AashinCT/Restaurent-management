@@ -169,14 +169,16 @@ userSchema.index(
 
 // Hash password before saving (only if modified)
 userSchema.pre('save', async function(next) {
-  if (!this.isModified('password')) return next()
+  if (!this.isModified('password')) {
+    return next()
+  }
 
   try {
     const salt = await bcryptjs.genSalt(10)
     this.password = await bcryptjs.hash(this.password, salt)
-    next()
+    return next()
   } catch (error) {
-    next(error)
+    return next(error)
   }
 })
 
