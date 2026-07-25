@@ -7,14 +7,14 @@ import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 
 const OCCASIONS = ['Birthday', 'Anniversary', 'Business Dinner', 'Date Night', 'Family Gathering', 'Other']
-const SEATING = ['Indoor', 'Outdoor', 'Private Room', 'Bar Area', 'Window Side']
+const SEATING = ['Indoor', 'Outdoor', 'Bar', 'Terrace']
 const TIME_SLOTS = ['11:00 AM','12:00 PM','1:00 PM','2:00 PM','6:00 PM','7:00 PM','7:30 PM','8:00 PM','8:30 PM','9:00 PM','9:30 PM','10:00 PM']
 
 export default function ReservationPage() {
   const { isAuthenticated, user } = useAuth()
   const [form, setForm] = useState({
     name: user?.name || '', email: user?.email || '', phone: user?.phone || '',
-    date: '', time: '', guests: 2, occasion: '', seating: 'Indoor', instructions: ''
+    reservationDate: '', reservationTime: '', guests: 2, occasion: '', seating: 'Indoor', specialInstructions: ''
   })
   const [submitting, setSubmitting] = useState(false)
   const [success, setSuccess] = useState(null)
@@ -25,10 +25,10 @@ export default function ReservationPage() {
     if (!form.name.trim()) e.name = 'Required'
     if (!form.email.trim()) e.email = 'Required'
     if (!form.phone.trim()) e.phone = 'Required'
-    if (!form.date) e.date = 'Required'
-    if (!form.time) e.time = 'Required'
-    const selected = new Date(form.date)
-    if (form.date && selected < new Date(new Date().setHours(0,0,0,0))) e.date = 'Date cannot be in the past'
+    if (!form.reservationDate) e.reservationDate = 'Required'
+    if (!form.reservationTime) e.reservationTime = 'Required'
+    const selected = new Date(form.reservationDate)
+    if (form.reservationDate && selected < new Date(new Date().setHours(0,0,0,0))) e.reservationDate = 'Date cannot be in the past'
     setErrors(e)
     return Object.keys(e).length === 0
   }
@@ -38,14 +38,51 @@ export default function ReservationPage() {
     if (!validate()) return
     setSubmitting(true)
     try {
-      const { data } = await reservationsAPI.create(form)
+      // Convert 12-hour format to 24-hour format for API
+      const timeIn24Hour = convert12to24Hour(form.reservationTime)
+      
+      // Convert date string to Date object and map field names
+      const payload = {
+        name: form.name,
+        email: form.email,
+        phone: form.phone,
+        reservationDate: new Date(form.reservationDate),
+        reservationTime: timeIn24Hour,
+        guests: form.guests,
+        occasion: form.occasion,
+        seating: form.seating,
+        specialInstructions: form.specialInstructions
+      }
+
+      console.log('📤 Sending reservation payload:', {
+        ...payload,
+        reservationDate: payload.reservationDate.toISOString().split('T')[0]
+      })
+
+      const { data } = await reservationsAPI.create(payload)
       setSuccess(data.reservation || data)
       toast.success('Reservation submitted successfully!')
     } catch (err) {
+      console.error('❌ Reservation error:', err.response?.data || err.message)
       toast.error(err.response?.data?.error || 'Failed to submit reservation')
     } finally {
       setSubmitting(false)
     }
+  }
+
+  // Helper to convert 12-hour to 24-hour format
+  const convert12to24Hour = (time12) => {
+    const [time, period] = time12.split(' ')
+    const [hours, minutes] = time.split(':')
+    let hours24 = parseInt(hours)
+    
+    if (period === 'PM' && hours24 !== 12) {
+      hours24 += 12
+    } else if (period === 'AM' && hours24 === 12) {
+      hours24 = 0
+    }
+    
+    return `${String(hours24).padStart(2, '0')}:${minutes}`
   }
 
   const inputClass = (key) =>
@@ -60,12 +97,12 @@ export default function ReservationPage() {
         </div>
         <h2 className="text-3xl font-playfair font-bold text-gray-900 dark:text-white mb-2">Reservation Submitted!</h2>
         <p className="text-gray-500 dark:text-gray-400 mb-6">
-          Your table for <strong>{form.guests}</strong> on <strong>{form.date}</strong> at <strong>{form.time}</strong> is pending confirmation. We'll contact you shortly.
+          Your table for <strong>{form.guests}</strong> on <strong>{new Date(form.reservationDate).toLocaleDateString()}</strong> at <strong>{form.reservationTime}</strong> is pending confirmation. We'll contact you shortly.
         </p>
         <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl p-4 mb-6 text-sm text-amber-700 dark:text-amber-400">
           Status: <strong>Pending Approval</strong>
         </div>
-        <button onClick={() => { setSuccess(null); setForm({ name: user?.name||'', email: user?.email||'', phone: user?.phone||'', date:'', time:'', guests:2, occasion:'', seating:'Indoor', instructions:'' }) }}
+        <button onClick={() => { setSuccess(null); setForm({ name: user?.name||'', email: user?.email||'', phone: user?.phone||'', reservationDate:'', reservationTime:'', guests:2, occasion:'', seating:'Indoor', specialInstructions:'' }) }}
           className="w-full bg-gradient-luxury text-white font-semibold py-3 rounded-xl hover:opacity-90">
           Make Another Reservation
         </button>
@@ -121,17 +158,17 @@ export default function ReservationPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <label className="block text-xs text-gray-500 mb-1.5 font-medium flex items-center gap-1"><Calendar size={12} /> Date *</label>
-                <input type="date" value={form.date} min={new Date().toISOString().split('T')[0]}
-                  onChange={e => setForm({...form, date: e.target.value})} className={inputClass('date')} />
-                {errors.date && <p className="text-red-400 text-xs mt-1">{errors.date}</p>}
+                <input type="date" value={form.reservationDate} min={new Date().toISOString().split('T')[0]}
+                  onChange={e => setForm({...form, reservationDate: e.target.value})} className={inputClass('reservationDate')} />
+                {errors.reservationDate && <p className="text-red-400 text-xs mt-1">{errors.reservationDate}</p>}
               </div>
               <div>
                 <label className="block text-xs text-gray-500 mb-1.5 font-medium flex items-center gap-1"><Clock size={12} /> Time *</label>
-                <select value={form.time} onChange={e => setForm({...form, time: e.target.value})} className={inputClass('time')}>
+                <select value={form.reservationTime} onChange={e => setForm({...form, reservationTime: e.target.value})} className={inputClass('reservationTime')}>
                   <option value="">Select time</option>
                   {TIME_SLOTS.map(t => <option key={t} value={t}>{t}</option>)}
                 </select>
-                {errors.time && <p className="text-red-400 text-xs mt-1">{errors.time}</p>}
+                {errors.reservationTime && <p className="text-red-400 text-xs mt-1">{errors.reservationTime}</p>}
               </div>
               <div>
                 <label className="block text-xs text-gray-500 mb-1.5 font-medium flex items-center gap-1"><Users size={12} /> Guests</label>
@@ -166,7 +203,7 @@ export default function ReservationPage() {
             </div>
             <div>
               <label className="block text-xs text-gray-500 mb-1.5 font-medium flex items-center gap-1"><MessageSquare size={12} /> Special Instructions</label>
-              <textarea value={form.instructions} onChange={e => setForm({...form, instructions: e.target.value})}
+              <textarea value={form.specialInstructions} onChange={e => setForm({...form, specialInstructions: e.target.value})}
                 placeholder="Dietary requirements, decorations, wheelchair access..."
                 rows={3} className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm focus:outline-none focus:border-secondary resize-none text-gray-900 dark:text-white" />
             </div>

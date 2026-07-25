@@ -222,7 +222,7 @@ const orderSchema = new mongoose.Schema({
 
 // Auto-generate order number using UUID for guaranteed uniqueness
 // Prevents race condition where simultaneous saves could get duplicate order numbers
-orderSchema.pre('save', async function(next) {
+orderSchema.pre('save', async function() {
   if (!this.orderNumber) {
     // Generate unique order number with timestamp + UUID
     // Format: ORD-TIMESTAMP-UNIQUEID (e.g., ORD-ABCDEF-12345678)
@@ -233,7 +233,6 @@ orderSchema.pre('save', async function(next) {
     this.orderNumber = `ORD${timestamp}${randomPart}`
     // Alternative: `ORD-${timestamp}-${randomPart}` for better readability
   }
-  next()
 })
 
 // ── Compound Indexes for common queries ──────────────────

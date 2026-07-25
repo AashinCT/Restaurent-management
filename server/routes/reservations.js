@@ -30,18 +30,22 @@ router.get('/', verifyToken, adminOnly, async (req, res) => {
 // ── Public: Create reservation ────────────────────────────
 router.post('/', async (req, res) => {
   try {
-    const { name, email, phone, date, time, guests, occasion, seating, instructions } = req.body
+    const { name, email, phone, reservationDate, reservationTime, guests, occasion, seating, specialInstructions } = req.body
 
-    if (!name || !email || !phone || !date || !time || !guests) {
-      return res.status(400).json({ error: 'Name, email, phone, date, time, and guests are required' })
+    if (!name || !email || !phone || !reservationDate || !reservationTime || !guests) {
+      return res.status(400).json({ error: 'Name, email, phone, reservationDate, reservationTime, and guests are required' })
     }
 
     const reservation = new Reservation({
-      name, email, phone, date, time,
+      name,
+      email,
+      phone,
+      reservationDate: new Date(reservationDate),
+      reservationTime,
       guests: Number(guests),
       occasion: occasion || '',
       seating: seating || 'Indoor',
-      instructions: instructions || '',
+      specialInstructions: specialInstructions || '',
       status: 'Pending',
     })
 

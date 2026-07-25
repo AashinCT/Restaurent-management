@@ -124,7 +124,7 @@ export async function login(req, res, next) {
     }
 
     // Find user
-    const user = await User.findOne({ email: email.toLowerCase() })
+    const user = await User.findOne({ email: email.toLowerCase() }).select("+password")
     if (!user) {
       throw new UnauthorizedError('Invalid email or password')
     }
