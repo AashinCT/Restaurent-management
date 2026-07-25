@@ -42,8 +42,10 @@ router.get('/', verifyToken, adminOnly, async (req, res) => {
 
     res.json({
       success: true,
-      orders,
-      stats
+      data: {
+        orders,
+        stats
+      }
     })
   } catch (error) {
     res.status(500).json({ error: error.message })
@@ -62,7 +64,7 @@ router.get('/my-orders', verifyToken, async (req, res) => {
       .populate('items.foodId')
       .sort({ createdAt: -1 })
 
-    res.json({ success: true, orders })
+    res.json({ success: true, data: { orders } })
   } catch (error) {
     res.status(500).json({ error: error.message })
   }
@@ -79,7 +81,9 @@ router.get('/:id', verifyToken, async (req, res) => {
 
     res.json({
       success: true,
-      order
+      data: {
+        order
+      }
     })
   } catch (error) {
     res.status(500).json({ error: error.message })
@@ -126,7 +130,9 @@ router.post('/', async (req, res) => {
     res.status(201).json({
       success: true,
       message: 'Order created successfully',
-      order
+      data: {
+        order
+      }
     })
   } catch (error) {
     res.status(400).json({ error: error.message })
@@ -159,7 +165,7 @@ router.put('/:id/status', verifyToken, adminOnly, async (req, res) => {
       io.to('admin-room').emit('order-updated', { orderId: order._id, status: order.status })
     }
 
-    res.json({ success: true, message: 'Order status updated', order })
+    res.json({ success: true, message: 'Order status updated', data: { order } })
   } catch (error) {
     res.status(500).json({ error: error.message })
   }
@@ -187,7 +193,9 @@ router.put('/:id/payment-status', verifyToken, adminOnly, async (req, res) => {
     res.json({
       success: true,
       message: 'Payment status updated',
-      order
+      data: {
+        order
+      }
     })
   } catch (error) {
     res.status(500).json({ error: error.message })
@@ -215,7 +223,9 @@ router.put('/:id/cancel', verifyToken, async (req, res) => {
     res.json({
       success: true,
       message: 'Order cancelled successfully',
-      order
+      data: {
+        order
+      }
     })
   } catch (error) {
     res.status(500).json({ error: error.message })
@@ -239,12 +249,14 @@ router.get('/analytics/summary', verifyToken, adminOnly, async (req, res) => {
 
     res.json({
       success: true,
-      analytics: {
-        totalOrders,
-        recentOrders,
-        totalRevenue: totalRevenue[0]?.total || 0,
-        recentRevenue: recentRevenue[0]?.total || 0,
-        averageOrderValue: totalOrders > 0 ? (totalRevenue[0]?.total || 0) / totalOrders : 0
+      data: {
+        analytics: {
+          totalOrders,
+          recentOrders,
+          totalRevenue: totalRevenue[0]?.total || 0,
+          recentRevenue: recentRevenue[0]?.total || 0,
+          averageOrderValue: totalOrders > 0 ? (totalRevenue[0]?.total || 0) / totalOrders : 0
+        }
       }
     })
   } catch (error) {

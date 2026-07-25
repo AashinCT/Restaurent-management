@@ -93,8 +93,8 @@ export default function MenuPage() {
       if (search) params.search = search
       params.sortBy = sortBy
       const { data } = await foodsAPI.getAll(params)
-      // Handle both old array response and new { foods, total } shape
-      let result = Array.isArray(data) ? data : (data.foods || [])
+      // Handle both old array response and new { data: { foods, total } } shape
+      let result = Array.isArray(data) ? data : Array.isArray(data.data) ? data.data : (data.data?.foods || [])
       if (vegOnly) result = result.filter(f => f.isVegetarian)
       setFoods(result)
       setPage(1)

@@ -61,9 +61,9 @@ export default function CheckoutPage() {
       const { data } = await ordersAPI.create(orderData)
       clearCart()
       toast.success('Order placed successfully!')
-      navigate(`/order-tracking/${data.order._id}`)
+      navigate(`/order-tracking/${data.data.order._id}`)
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to place order')
+      toast.error(err.response?.data?.error?.message || err.response?.data?.error || 'Failed to place order')
     } finally {
       setPlacing(false)
     }

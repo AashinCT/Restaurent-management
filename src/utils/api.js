@@ -16,15 +16,44 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-// Response interceptor – handle 401
+// Response interceptor – handle 401 and refresh token
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      localStorage.removeItem('rh_token')
-      localStorage.removeItem('rh_user')
-      window.location.href = '/login'
+  async (error) => {
+    const originalRequest = error.config
+
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true
+      
+      const refreshToken = localStorage.getItem('rh_refresh_token')
+      if (refreshToken) {
+        try {
+          const refreshRes = await axios.post(`${API_BASE}/auth/refresh-token`, { 
+            refreshToken 
+          })
+          
+          const newAccessToken = refreshRes.data.data.accessToken
+          localStorage.setItem('rh_token', newAccessToken)
+          
+          // Retry original request with new token
+          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`
+          return api(originalRequest)
+        } catch (refreshError) {
+          // Refresh failed, clear tokens and redirect to login
+          localStorage.removeItem('rh_token')
+          localStorage.removeItem('rh_refresh_token')
+          localStorage.removeItem('rh_user')
+          window.location.href = '/login'
+          return Promise.reject(refreshError)
+        }
+      } else {
+        // No refresh token, redirect to login
+        localStorage.removeItem('rh_token')
+        localStorage.removeItem('rh_user')
+        window.location.href = '/login'
+      }
     }
+    
     return Promise.reject(error)
   }
 )
@@ -33,10 +62,17 @@ export default api
 
 // ── Auth ──────────────────────────────────────────────────
 export const authAPI = {
-  login: (d) => api.post('/auth/login', d),
   register: (d) => api.post('/auth/register', d),
+  login: (d) => api.post('/auth/login', d),
+  logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
   updateProfile: (d) => api.put('/auth/profile', d),
+  changePassword: (d) => api.post('/auth/change-password', d),
+  forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+  resetPassword: (token, d) => api.post(`/auth/reset-password/${token}`, d),
+  verifyEmail: (token) => api.post(`/auth/verify-email/${token}`),
+  requestEmailVerification: () => api.post('/auth/request-email-verification'),
+  refreshToken: (token) => api.post('/auth/refresh-token', { refreshToken: token }),
   addFavorite: (id) => api.post(`/auth/favorites/${id}`),
   removeFavorite: (id) => api.delete(`/auth/favorites/${id}`),
   addAddress: (d) => api.post('/auth/addresses', d),

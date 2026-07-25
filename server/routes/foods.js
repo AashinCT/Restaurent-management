@@ -65,7 +65,15 @@ router.get('/', async (req, res) => {
     const total = await Food.countDocuments(query)
     const foods = await Food.find(query).sort(sortObj).skip(skip).limit(Number(limit))
 
-    res.json({ foods, total, page: Number(page), pages: Math.ceil(total / Number(limit)) })
+    res.json({ 
+      success: true, 
+      data: { 
+        foods, 
+        total, 
+        page: Number(page), 
+        pages: Math.ceil(total / Number(limit)) 
+      } 
+    })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -75,8 +83,8 @@ router.get('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const food = await Food.findById(req.params.id)
-    if (!food) return res.status(404).json({ error: 'Food not found' })
-    res.json(food)
+    if (!food) return res.status(404).json({ success: false, error: { message: 'Food not found', statusCode: 404 } })
+    res.json({ success: true, data: { food } })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -87,7 +95,7 @@ router.post('/', verifyToken, adminOnly, async (req, res) => {
   try {
     const food = new Food(req.body)
     await food.save()
-    res.status(201).json({ success: true, food })
+    res.status(201).json({ success: true, data: { food } })
   } catch (err) {
     res.status(400).json({ error: err.message })
   }
@@ -101,8 +109,8 @@ router.put('/:id', verifyToken, adminOnly, async (req, res) => {
       { ...req.body, updatedAt: new Date() },
       { new: true, runValidators: true }
     )
-    if (!food) return res.status(404).json({ error: 'Food not found' })
-    res.json({ success: true, food })
+    if (!food) return res.status(404).json({ success: false, error: { message: 'Food not found', statusCode: 404 } })
+    res.json({ success: true, data: { food } })
   } catch (err) {
     res.status(400).json({ error: err.message })
   }
@@ -112,7 +120,7 @@ router.put('/:id', verifyToken, adminOnly, async (req, res) => {
 router.delete('/:id', verifyToken, adminOnly, async (req, res) => {
   try {
     const food = await Food.findByIdAndDelete(req.params.id)
-    if (!food) return res.status(404).json({ error: 'Food not found' })
+    if (!food) return res.status(404).json({ success: false, error: { message: 'Food not found', statusCode: 404 } })
     res.json({ success: true, message: 'Food deleted' })
   } catch (err) {
     res.status(500).json({ error: err.message })

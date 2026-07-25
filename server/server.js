@@ -1,341 +1,258 @@
+/**
+ * RestaurantHub - Production Server
+ * Main entry point with complete middleware chain and routes
+ * File: server/server.js
+ */
+
 import express from 'express'
 import cors from 'cors'
-import dotenv from 'dotenv'
-import path from 'path'
-import { fileURLToPath } from 'url'
-import fs from 'fs'
-import multer from 'multer'
+import helmet from 'helmet'
+import rateLimit from 'express-rate-limit'
+import { createServer } from 'http'
+import { Server as SocketIO } from 'socket.io'
+
+// ═══════════════════════════════════════════════════════════
+// Config & Database
+// ═══════════════════════════════════════════════════════════
+import { env } from './config/environment.js'
 import { connectDB } from './db.js'
-import Food from './models/Food.js'
-import Order from './models/Order.js'
-import Reservation from './models/Reservation.js'
+import { errorHandler, asyncHandler } from './utils/errorHandler.js'
+import { initializeScheduler, shutdownScheduler } from './jobs/scheduler.js'
 
-// Load environment variables
-dotenv.config()
-
-const app = express()
-const PORT = process.env.PORT || 3000
-
-// Get __dirname equivalent in ES modules
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
-
-// Middleware
-app.use(cors())
-app.use(express.json())
-app.use(express.urlencoded({ extended: true }))
-
-// Setup multer for file uploads
-const uploadDir = path.join(__dirname, 'uploads')
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true })
-}
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir)
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9)
-    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname))
-  }
-})
-
-const upload = multer({
-  storage: storage,
-  limits: {
-    fileSize: 50 * 1024 * 1024 // 50MB limit
-  },
-  fileFilter: (req, file, cb) => {
-    const allowedTypes = /jpeg|jpg|png|gif|pdf|doc|docx|txt/
-    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase())
-    const mimetype = allowedTypes.test(file.mimetype)
-
-    if (mimetype && extname) {
-      return cb(null, true)
-    } else {
-      cb(new Error('Only image and document files are allowed'))
-    }
-  }
-})
-
+// ═══════════════════════════════════════════════════════════
 // Routes
+// ═══════════════════════════════════════════════════════════
+import authRoutes from './routes/auth.js'
+import foodRoutes from './routes/foods.js'
+import orderRoutes from './routes/orders.js'
+import reservationRoutes from './routes/reservations.js'
+import reviewRoutes from './routes/reviews.js'
+import userRoutes from './routes/users.js'
+import couponRoutes from './routes/coupons.js'
+import adminJobsRoutes from './routes/admin-jobs.js'
+
+// ═══════════════════════════════════════════════════════════
+// Express App Setup
+// ═══════════════════════════════════════════════════════════
+const app = express()
+const httpServer = createServer(app)
+
+// Socket.IO Configuration
+const io = new SocketIO(httpServer, {
+  cors: {
+    origin: env.corsOrigin,
+    methods: ['GET', 'POST'],
+    credentials: env.corsCredentials,
+  },
+})
+
+// Attach io to app so routes can emit events
+app.set('io', io)
+
+// Socket.IO Event Handlers
+io.on('connection', (socket) => {
+  console.log(`🔌 Socket connected: ${socket.id}`)
+
+  socket.on('join-order', (orderId) => {
+    socket.join(`order-${orderId}`)
+    console.log(`📦 Socket ${socket.id} joined order room: order-${orderId}`)
+  })
+
+  socket.on('join-admin', () => {
+    socket.join('admin-room')
+    console.log(`👨‍💼 Admin socket ${socket.id} joined admin-room`)
+  })
+
+  socket.on('disconnect', () => {
+    console.log(`🔌 Socket disconnected: ${socket.id}`)
+  })
+})
+
+// ═══════════════════════════════════════════════════════════
+// Global Middleware (Applied to ALL routes)
+// ═══════════════════════════════════════════════════════════
+
+// Security Headers
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  contentSecurityPolicy: false, // Relax for dev; tighten in production
+}))
+
+// CORS
+app.use(cors({
+  origin: env.corsOrigin,
+  credentials: env.corsCredentials,
+}))
+
+// Rate Limiting - Global
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 500,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests, please try again later' },
+})
+app.use(globalLimiter)
+
+// Rate Limiting - Auth Routes (stricter)
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: { error: 'Too many login attempts, please try again in 15 minutes' },
+})
+
+// Body Parser
+app.use(express.json({ limit: '10mb' }))
+app.use(express.urlencoded({ limit: '10mb', extended: true }))
+
+// ═══════════════════════════════════════════════════════════
+// Health Check Endpoint
+// ═══════════════════════════════════════════════════════════
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'Server is running' })
-})
-
-// File upload endpoint
-app.post('/api/upload', upload.single('file'), (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ error: 'No file uploaded' })
-  }
-
   res.json({
-    success: true,
-    message: 'File uploaded successfully',
-    file: {
-      filename: req.file.filename,
-      originalname: req.file.originalname,
-      path: `/uploads/${req.file.filename}`,
-      size: req.file.size,
-      mimetype: req.file.mimetype
-    }
+    status: 'ok',
+    message: 'RestaurantHub API is running',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    environment: env.nodeEnv,
   })
 })
 
-// Multiple file upload
-app.post('/api/upload-multiple', upload.array('files', 10), (req, res) => {
-  if (!req.files || req.files.length === 0) {
-    return res.status(400).json({ error: 'No files uploaded' })
-  }
+// ═══════════════════════════════════════════════════════════
+// API Routes
+// ═══════════════════════════════════════════════════════════
+app.use('/api/auth', authLimiter, authRoutes)
+app.use('/api/foods', foodRoutes)
+app.use('/api/orders', orderRoutes)
+app.use('/api/reservations', reservationRoutes)
+app.use('/api/reviews', reviewRoutes)
+app.use('/api/users', userRoutes)
+app.use('/api/coupons', couponRoutes)
+app.use('/api/admin/jobs', adminJobsRoutes)
 
-  const files = req.files.map(file => ({
-    filename: file.filename,
-    originalname: file.originalname,
-    path: `/uploads/${file.filename}`,
-    size: file.size,
-    mimetype: file.mimetype
-  }))
-
-  res.json({
-    success: true,
-    message: `${files.length} files uploaded successfully`,
-    files: files
+// ═══════════════════════════════════════════════════════════
+// 404 Handler
+// ═══════════════════════════════════════════════════════════
+app.use((_req, res) => {
+  res.status(404).json({
+    success: false,
+    error: {
+      message: 'Endpoint not found',
+      statusCode: 404,
+    },
   })
 })
 
-// Get file list
-app.get('/api/files', (req, res) => {
+// ═══════════════════════════════════════════════════════════
+// Global Error Handler (MUST BE LAST)
+// ═══════════════════════════════════════════════════════════
+app.use(errorHandler)
+
+// ═══════════════════════════════════════════════════════════
+// Server Startup
+// ═══════════════════════════════════════════════════════════
+async function startServer() {
   try {
-    const files = fs.readdirSync(uploadDir).map(filename => ({
-      filename: filename,
-      path: `/uploads/${filename}`,
-      size: fs.statSync(path.join(uploadDir, filename)).size
-    }))
+    // Connect to MongoDB
+    await connectDB()
 
-    res.json({
-      success: true,
-      files: files
+    // Initialize background job scheduler
+    initializeScheduler()
+
+    // Start HTTP server
+    httpServer.listen(env.port, () => {
+      console.log('\n' + '═'.repeat(60))
+      console.log('🚀 RestaurantHub API Server - PRODUCTION READY')
+      console.log('═'.repeat(60))
+      console.log(`📍 Server URL    : http://localhost:${env.port}`)
+      console.log(`🌍 Environment   : ${env.nodeEnv.toUpperCase()}`)
+      console.log(`💾 Database      : ${env.dbName}`)
+      console.log(`🔐 CORS Origins  : ${env.corsOrigin}`)
+      console.log(`📡 Socket.IO     : Enabled`)
+      console.log(`🔒 Helmet        : Enabled`)
+      console.log(`⚡ Rate Limit    : 500 req/15 min (global), 20 req/15 min (auth)`)
+      console.log('═'.repeat(60))
+      console.log('\nAPI Routes Ready:')
+      console.log('  🔐 Authentication')
+      console.log('     POST   /api/auth/register          - Register new user')
+      console.log('     POST   /api/auth/login             - Login user')
+      console.log('     GET    /api/auth/me                - Get user profile (protected)')
+      console.log('     PUT    /api/auth/profile           - Update profile (protected)')
+      console.log('     POST   /api/auth/favorites/:id     - Add favorite (protected)')
+      console.log('     DELETE /api/auth/favorites/:id     - Remove favorite (protected)')
+      console.log('     POST   /api/auth/addresses         - Add address (protected)')
+      console.log('\n  🍕 Foods')
+      console.log('     GET    /api/foods                  - Get all foods')
+      console.log('     GET    /api/foods/:id              - Get single food')
+      console.log('     GET    /api/foods/featured/list    - Get featured foods')
+      console.log('     GET    /api/foods/categories/list  - Get categories')
+      console.log('     POST   /api/foods                  - Create food (admin)')
+      console.log('     PUT    /api/foods/:id              - Update food (admin)')
+      console.log('     DELETE /api/foods/:id              - Delete food (admin)')
+      console.log('\n  📦 Orders')
+      console.log('     GET    /api/orders                 - Get all orders (admin)')
+      console.log('     GET    /api/orders/:id             - Get order details')
+      console.log('     GET    /api/orders/my-orders       - Get user\'s orders (protected)')
+      console.log('     POST   /api/orders                 - Create order')
+      console.log('     PUT    /api/orders/:id/status      - Update status (admin)')
+      console.log('     PUT    /api/orders/:id/payment-status - Update payment (admin)')
+      console.log('     PUT    /api/orders/:id/cancel      - Cancel order (protected)')
+      console.log('     GET    /api/orders/analytics/summary - Analytics (admin)')
+      console.log('\n  🍽️  Reservations')
+      console.log('     GET    /api/reservations           - Get all (admin)')
+      console.log('     POST   /api/reservations           - Create reservation')
+      console.log('     GET    /api/reservations/:id       - Get details (protected)')
+      console.log('     PUT    /api/reservations/:id/status - Update status (admin)')
+      console.log('     GET    /api/reservations/analytics/summary - Analytics (admin)')
+      console.log('\n  ⭐ Reviews')
+      console.log('     GET    /api/reviews                - Get reviews')
+      console.log('     POST   /api/reviews                - Create review')
+      console.log('     PUT    /api/reviews/:id            - Update status (admin)')
+      console.log('     DELETE /api/reviews/:id            - Delete review (admin)')
+      console.log('\n  👥 Users')
+      console.log('     GET    /api/users                  - Get all users (admin)')
+      console.log('     GET    /api/users/:id              - Get user details (admin)')
+      console.log('     PUT    /api/users/:id/block        - Block user (admin)')
+      console.log('     PUT    /api/users/:id/unblock      - Unblock user (admin)')
+      console.log('\n  🎟️  Coupons')
+      console.log('     POST   /api/coupons/validate       - Validate coupon code')
+      console.log('     GET    /api/coupons                - Get all (admin)')
+      console.log('     POST   /api/coupons                - Create (admin)')
+      console.log('     PUT    /api/coupons/:id            - Update (admin)')
+      console.log('     DELETE /api/coupons/:id            - Delete (admin)')
+      console.log('\n  ❤️  Health')
+      console.log('     GET    /api/health                 - Server status')
+      console.log('\n' + '═'.repeat(60))
+      console.log('✅ Server is ready to accept requests!\n')
     })
   } catch (error) {
-    res.status(500).json({ error: 'Failed to list files' })
+    console.error('\n❌ Failed to start server:')
+    console.error(`   ${error.message}\n`)
+    process.exit(1)
   }
+}
+
+// Start the server
+startServer()
+
+// Graceful shutdown on SIGTERM/SIGINT
+process.on('SIGTERM', () => {
+  console.log('\n🛑 SIGTERM received - shutting down gracefully...')
+  shutdownScheduler()
+  httpServer.close(() => {
+    console.log('✅ Server shut down cleanly')
+    process.exit(0)
+  })
 })
 
-// Delete file
-app.delete('/api/files/:filename', (req, res) => {
-  try {
-    const filepath = path.join(uploadDir, req.params.filename)
-
-    // Security: prevent directory traversal
-    if (!filepath.startsWith(uploadDir)) {
-      return res.status(403).json({ error: 'Access denied' })
-    }
-
-    if (fs.existsSync(filepath)) {
-      fs.unlinkSync(filepath)
-      res.json({ success: true, message: 'File deleted successfully' })
-    } else {
-      res.status(404).json({ error: 'File not found' })
-    }
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to delete file' })
-  }
+process.on('SIGINT', () => {
+  console.log('\n🛑 SIGINT received - shutting down gracefully...')
+  shutdownScheduler()
+  httpServer.close(() => {
+    console.log('✅ Server shut down cleanly')
+    process.exit(0)
+  })
 })
 
-// Serve uploaded files
-app.use('/uploads', express.static(uploadDir))
-
-// API Routes for Restaurant Data
-
-// Get all foods
-app.get('/api/foods', async (req, res) => {
-  try {
-    const foods = await Food.find({ isAvailable: true })
-    res.json(foods)
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch foods' })
-  }
-})
-
-// Get single food
-app.get('/api/foods/:id', async (req, res) => {
-  try {
-    const food = await Food.findById(req.params.id)
-    if (!food) {
-      return res.status(404).json({ error: 'Food not found' })
-    }
-    res.json(food)
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch food' })
-  }
-})
-
-// Create food (admin)
-app.post('/api/foods', async (req, res) => {
-  try {
-    const food = new Food(req.body)
-    await food.save()
-    res.status(201).json(food)
-  } catch (error) {
-    res.status(400).json({ error: error.message })
-  }
-})
-
-// Update food (admin)
-app.put('/api/foods/:id', async (req, res) => {
-  try {
-    const food = await Food.findByIdAndUpdate(
-      req.params.id,
-      { ...req.body, updatedAt: new Date() },
-      { new: true }
-    )
-    if (!food) {
-      return res.status(404).json({ error: 'Food not found' })
-    }
-    res.json(food)
-  } catch (error) {
-    res.status(400).json({ error: error.message })
-  }
-})
-
-// Delete food (admin)
-app.delete('/api/foods/:id', async (req, res) => {
-  try {
-    const food = await Food.findByIdAndDelete(req.params.id)
-    if (!food) {
-      return res.status(404).json({ error: 'Food not found' })
-    }
-    res.json({ message: 'Food deleted successfully' })
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to delete food' })
-  }
-})
-
-// Get all orders
-app.get('/api/orders', async (req, res) => {
-  try {
-    const orders = await Order.find().populate('items.foodId')
-    res.json(orders)
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch orders' })
-  }
-})
-
-// Create order
-app.post('/api/orders', async (req, res) => {
-  try {
-    const order = new Order(req.body)
-    await order.save()
-    res.status(201).json(order)
-  } catch (error) {
-    res.status(400).json({ error: error.message })
-  }
-})
-
-// Get order by ID
-app.get('/api/orders/:id', async (req, res) => {
-  try {
-    const order = await Order.findById(req.params.id).populate('items.foodId')
-    if (!order) {
-      return res.status(404).json({ error: 'Order not found' })
-    }
-    res.json(order)
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch order' })
-  }
-})
-
-// Update order status
-app.put('/api/orders/:id', async (req, res) => {
-  try {
-    const order = await Order.findByIdAndUpdate(
-      req.params.id,
-      { ...req.body, updatedAt: new Date() },
-      { new: true }
-    )
-    if (!order) {
-      return res.status(404).json({ error: 'Order not found' })
-    }
-    res.json(order)
-  } catch (error) {
-    res.status(400).json({ error: error.message })
-  }
-})
-
-// Get all reservations
-app.get('/api/reservations', async (req, res) => {
-  try {
-    const reservations = await Reservation.find()
-    res.json(reservations)
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch reservations' })
-  }
-})
-
-// Create reservation
-app.post('/api/reservations', async (req, res) => {
-  try {
-    const reservation = new Reservation(req.body)
-    await reservation.save()
-    res.status(201).json(reservation)
-  } catch (error) {
-    res.status(400).json({ error: error.message })
-  }
-})
-
-// Get reservation by ID
-app.get('/api/reservations/:id', async (req, res) => {
-  try {
-    const reservation = await Reservation.findById(req.params.id)
-    if (!reservation) {
-      return res.status(404).json({ error: 'Reservation not found' })
-    }
-    res.json(reservation)
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch reservation' })
-  }
-})
-
-// Update reservation
-app.put('/api/reservations/:id', async (req, res) => {
-  try {
-    const reservation = await Reservation.findByIdAndUpdate(
-      req.params.id,
-      { ...req.body, updatedAt: new Date() },
-      { new: true }
-    )
-    if (!reservation) {
-      return res.status(404).json({ error: 'Reservation not found' })
-    }
-    res.json(reservation)
-  } catch (error) {
-    res.status(400).json({ error: error.message })
-  }
-})
-
-// Error handling middleware
-app.use((err, req, res, next) => {
-  console.error(err.stack)
-  res.status(500).json({ error: err.message || 'Internal server error' })
-})
-
-// 404 handler
-app.use((req, res) => {
-  res.status(404).json({ error: 'Endpoint not found' })
-})
-
-// Start server
-app.listen(PORT, async () => {
-  // Connect to MongoDB
-  await connectDB()
-  
-  console.log(`\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`)
-  console.log(`🚀 RestaurantHub File Server`)
-  console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`)
-  console.log(`📍 Server running on: http://localhost:${PORT}`)
-  console.log(`📂 Upload directory: ${uploadDir}`)
-  console.log(`🔗 API ready at: http://localhost:${PORT}/api`)
-  console.log(`📤 File uploads at: http://localhost:${PORT}/api/upload`)
-  console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`)
-})
+export default app
+export { io }

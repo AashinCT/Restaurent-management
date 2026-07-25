@@ -7,8 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "server:dev": "nodemon server/server-mock.js",
-    "server:start": "node server/server-mock.js",
+    "server:dev": "nodemon server/server.js",
+    "server:start": "node server/server.js",
     "seed": "node server/seed.js",
     "start": "concurrently \"npm run dev\" \"npm run server:dev\""
   },
@@ -27,6 +27,7 @@
     "lucide-react": "^0.408.0",
     "mongoose": "^9.7.4",
     "multer": "^1.4.5-lts.1",
+    "node-schedule": "^2.1.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hook-form": "^7.52.1",

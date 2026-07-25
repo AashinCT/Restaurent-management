@@ -120,8 +120,8 @@ export default function MenuManagement() {
     setLoading(true)
     try {
       const { data } = await foodsAPI.getAll({ showAll: true, limit: 200 })
-      // Handle both array and { foods } shape
-      setFoods(Array.isArray(data) ? data : (data.foods || []))
+      // Handle both array and { data: { foods } } shape
+      setFoods(Array.isArray(data) ? data : Array.isArray(data.data) ? data.data : (data.data?.foods || []))
     } catch { } finally { setLoading(false) }
   }
 

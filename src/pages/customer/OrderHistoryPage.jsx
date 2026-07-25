@@ -25,7 +25,7 @@ export default function OrderHistoryPage() {
   const { addToCart } = useCart()
 
   useEffect(() => {
-    ordersAPI.getMyOrders().then(r => setOrders(r.data.orders || [])).catch(() => {}).finally(() => setLoading(false))
+    ordersAPI.getMyOrders().then(r => setOrders(r.data.data.orders || [])).catch(() => {}).finally(() => setLoading(false))
   }, [])
 
   const handleCancel = async (orderId) => {

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { io } from 'socket.io-client'
 
-const SOCKET_URL = 'http://localhost:3000'
+const SOCKET_URL = 'http://localhost:3001'
 
 let socketInstance = null
 

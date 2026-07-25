@@ -49,8 +49,9 @@ export default function AdminDashboard() {
       ordersAPI.getAnalytics(),
       ordersAPI.getAll({ limit: 5 }),
     ]).then(([aRes, oRes]) => {
-      setAnalytics(aRes.data.analytics)
-      setRecentOrders(oRes.data.orders?.slice(0, 5) || [])
+      setAnalytics(aRes.data.data.analytics)
+      setRecentOrders(aRes.data.data.orders?.slice(0, 5) || [])
+      setRecentOrders(oRes.data.data.orders?.slice(0, 5) || [])
     }).catch(() => {}).finally(() => setLoading(false))
   }, [])
 

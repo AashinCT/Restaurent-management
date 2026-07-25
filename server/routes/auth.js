@@ -1,183 +1,145 @@
+/**
+ * Authentication Routes
+ * Purpose: Handle all authentication endpoints
+ * File: server/routes/auth.js
+ */
+
 import express from 'express'
-import User from '../models/User.js'
-import { generateToken, verifyToken } from '../middleware/auth.js'
+import * as authController from '../controllers/authController.js'
+import { verifyToken } from '../middleware/auth.js'
 
 const router = express.Router()
 
-// Register User
-router.post('/register', async (req, res) => {
+// ═══════════════════════════════════════════════════════════
+// Public Routes (No authentication required)
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Register new user
+ * POST /api/auth/register
+ */
+router.post('/register', authController.register)
+
+/**
+ * Login user
+ * POST /api/auth/login
+ */
+router.post('/login', authController.login)
+
+/**
+ * Refresh access token
+ * POST /api/auth/refresh-token
+ */
+router.post('/refresh-token', authController.refreshToken)
+
+/**
+ * Verify email
+ * POST /api/auth/verify-email/:token
+ */
+router.post('/verify-email/:token', authController.verifyEmail)
+
+/**
+ * Request password reset
+ * POST /api/auth/forgot-password
+ */
+router.post('/forgot-password', authController.requestPasswordReset)
+
+/**
+ * Reset password
+ * POST /api/auth/reset-password/:token
+ */
+router.post('/reset-password/:token', authController.resetPassword)
+
+// ═══════════════════════════════════════════════════════════
+// Protected Routes (Authentication required)
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Get current user profile
+ * GET /api/auth/me
+ */
+router.get('/me', verifyToken, authController.getProfile)
+
+/**
+ * Logout
+ * POST /api/auth/logout
+ */
+router.post('/logout', verifyToken, authController.logout)
+
+/**
+ * Update user profile
+ * PUT /api/auth/profile
+ */
+router.put('/profile', verifyToken, authController.updateProfile)
+
+/**
+ * Request email verification
+ * POST /api/auth/request-email-verification
+ */
+router.post('/request-email-verification', verifyToken, authController.requestEmailVerification)
+
+/**
+ * Change password
+ * POST /api/auth/change-password
+ */
+router.post('/change-password', verifyToken, authController.changePassword)
+
+// ═══════════════════════════════════════════════════════════
+// Favorites Routes (kept from original)
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Add favorite item
+ * POST /api/auth/favorites/:foodId
+ */
+router.post('/favorites/:foodId', verifyToken, async (req, res, next) => {
   try {
-    const { name, email, password, phone, role } = req.body
-
-    // Validate input
-    if (!name || !email || !password || !phone) {
-      return res.status(400).json({ error: 'All fields are required' })
-    }
-
-    // Check if user exists
-    const existingUser = await User.findOne({ email })
-    if (existingUser) {
-      return res.status(400).json({ error: 'Email already in use' })
-    }
-
-    // Create user
-    const user = new User({
-      name,
-      email,
-      password,
-      phone,
-      role: role || 'customer'
-    })
-
-    await user.save()
-
-    // Generate token
-    const token = generateToken(user._id, user.role)
-
-    res.status(201).json({
-      success: true,
-      message: 'User registered successfully',
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role
-      }
-    })
-  } catch (error) {
-    res.status(500).json({ error: error.message })
-  }
-})
-
-// Login User
-router.post('/login', async (req, res) => {
-  try {
-    const { email, password } = req.body
-
-    // Validate input
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password required' })
-    }
-
-    // Find user
-    const user = await User.findOne({ email })
-    if (!user) {
-      return res.status(401).json({ error: 'Invalid email or password' })
-    }
-
-    // Check password
-    const isPasswordValid = await user.comparePassword(password)
-    if (!isPasswordValid) {
-      return res.status(401).json({ error: 'Invalid email or password' })
-    }
-
-    // Generate token
-    const token = generateToken(user._id, user.role)
-
-    res.json({
-      success: true,
-      message: 'Login successful',
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        phone: user.phone
-      }
-    })
-  } catch (error) {
-    res.status(500).json({ error: error.message })
-  }
-})
-
-// Get Current User Profile
-router.get('/me', verifyToken, async (req, res) => {
-  try {
-    const user = await User.findById(req.user.userId).select('-password')
-    
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' })
-    }
-
-    res.json({
-      success: true,
-      user
-    })
-  } catch (error) {
-    res.status(500).json({ error: error.message })
-  }
-})
-
-// Update Profile
-router.put('/profile', verifyToken, async (req, res) => {
-  try {
-    const { name, phone, profileImage } = req.body
-    const updates = { updatedAt: new Date() }
-    if (name) updates.name = name
-    if (phone) updates.phone = phone
-    if (profileImage) updates.profileImage = profileImage
-
-    const user = await User.findByIdAndUpdate(
-      req.user.userId,
-      updates,
-      { new: true }
-    ).select('-password')
-
-    res.json({
-      success: true,
-      message: 'Profile updated successfully',
-      user
-    })
-  } catch (error) {
-    res.status(500).json({ error: error.message })
-  }
-})
-
-// Add Favorite Item
-router.post('/favorites/:foodId', verifyToken, async (req, res) => {
-  try {
+    const User = (await import('../models/User.js')).default
     const user = await User.findByIdAndUpdate(
       req.user.userId,
       { $addToSet: { favoriteItems: req.params.foodId } },
       { new: true }
     )
-
     res.json({
       success: true,
       message: 'Added to favorites',
-      user
+      data: { user }
     })
   } catch (error) {
-    res.status(500).json({ error: error.message })
+    next(error)
   }
 })
 
-// Remove Favorite Item
-router.delete('/favorites/:foodId', verifyToken, async (req, res) => {
+/**
+ * Remove favorite item
+ * DELETE /api/auth/favorites/:foodId
+ */
+router.delete('/favorites/:foodId', verifyToken, async (req, res, next) => {
   try {
+    const User = (await import('../models/User.js')).default
     const user = await User.findByIdAndUpdate(
       req.user.userId,
       { $pull: { favoriteItems: req.params.foodId } },
       { new: true }
     )
-
     res.json({
       success: true,
       message: 'Removed from favorites',
-      user
+      data: { user }
     })
   } catch (error) {
-    res.status(500).json({ error: error.message })
+    next(error)
   }
 })
 
-// Add Delivery Address
-router.post('/addresses', verifyToken, async (req, res) => {
+/**
+ * Add delivery address
+ * POST /api/auth/addresses
+ */
+router.post('/addresses', verifyToken, async (req, res, next) => {
   try {
     const { label, street, city, state, zipCode, isDefault } = req.body
-
+    const User = (await import('../models/User.js')).default
     const user = await User.findByIdAndUpdate(
       req.user.userId,
       {
@@ -187,14 +149,13 @@ router.post('/addresses', verifyToken, async (req, res) => {
       },
       { new: true }
     )
-
     res.json({
       success: true,
       message: 'Address added successfully',
-      user
+      data: { user }
     })
   } catch (error) {
-    res.status(500).json({ error: error.message })
+    next(error)
   }
 })
 

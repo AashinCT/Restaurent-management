@@ -25,7 +25,7 @@ export default function OrderTrackingPage() {
     const fetchOrder = async () => {
       try {
         const { data } = await ordersAPI.getOne(orderId)
-        setOrder(data.order)
+        setOrder(data.data.order)
       } catch { }
       finally { setLoading(false) }
     }

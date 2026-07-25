@@ -1,58 +1,86 @@
+/**
+ * Authentication Middleware
+ * Purpose: JWT verification and role-based access control
+ * File: server/middleware/auth.js
+ */
+
 import jwt from 'jsonwebtoken'
-import dotenv from 'dotenv'
+import { env } from '../config/environment.js'
+import { verifyAccessToken } from '../utils/jwtUtils.js'
+import { UnauthorizedError, ForbiddenError } from '../utils/errorHandler.js'
 
-dotenv.config()
-
-const JWT_SECRET = process.env.JWT_SECRET || 'your_jwt_secret_key_here'
-
-// Generate JWT Token
-export function generateToken(userId, userRole = 'customer') {
-  return jwt.sign(
-    { userId, role: userRole },
-    JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
-  )
-}
-
-// Verify JWT Token Middleware
+/**
+ * Verify JWT Token Middleware
+ * Attaches decoded user info to req.user
+ */
 export function verifyToken(req, res, next) {
   try {
     const token = req.headers.authorization?.split(' ')[1]
 
     if (!token) {
-      return res.status(401).json({ error: 'No token provided' })
+      return next(new UnauthorizedError('No token provided'))
     }
 
-    const decoded = jwt.verify(token, JWT_SECRET)
+    const decoded = verifyAccessToken(token)
     req.user = decoded
     next()
   } catch (error) {
-    return res.status(401).json({ error: 'Invalid or expired token' })
+    return next(new UnauthorizedError(error.message || 'Invalid or expired token'))
   }
 }
 
-// Admin Only Middleware
+/**
+ * Admin Only Middleware
+ * Requires admin role
+ */
 export function adminOnly(req, res, next) {
-  if (req.user?.role !== 'admin') {
-    return res.status(403).json({ error: 'Admin access required' })
+  if (!req.user) {
+    return next(new UnauthorizedError('Authentication required'))
   }
+
+  if (req.user.role !== 'admin') {
+    return next(new ForbiddenError('Admin access required'))
+  }
+
   next()
 }
 
-// Customer Only Middleware
+/**
+ * Customer Only Middleware
+ * Requires customer role
+ */
 export function customerOnly(req, res, next) {
-  if (req.user?.role !== 'customer') {
-    return res.status(403).json({ error: 'Customer access required' })
+  if (!req.user) {
+    return next(new UnauthorizedError('Authentication required'))
   }
+
+  if (req.user.role !== 'customer') {
+    return next(new ForbiddenError('Customer access required'))
+  }
+
   next()
 }
 
-// Delivery Partner Only Middleware
+/**
+ * Delivery Partner Only Middleware
+ * Requires delivery role
+ */
 export function deliveryOnly(req, res, next) {
-  if (req.user?.role !== 'delivery') {
-    return res.status(403).json({ error: 'Delivery partner access required' })
+  if (!req.user) {
+    return next(new UnauthorizedError('Authentication required'))
   }
+
+  if (req.user.role !== 'delivery') {
+    return next(new ForbiddenError('Delivery partner access required'))
+  }
+
   next()
 }
 
-export default { generateToken, verifyToken, adminOnly, customerOnly, deliveryOnly }
+export default {
+  verifyToken,
+  adminOnly,
+  customerOnly,
+  deliveryOnly,
+}
+

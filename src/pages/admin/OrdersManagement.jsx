@@ -75,7 +75,7 @@ export default function OrdersManagement() {
 
   const fetchOrders = async () => {
     setLoading(true)
-    try { const { data } = await ordersAPI.getAll({}); setOrders(data.orders || []) }
+    try { const { data } = await ordersAPI.getAll({}); setOrders(data.data.orders || []) }
     catch { } finally { setLoading(false) }
   }
 

@@ -26,8 +26,8 @@ export default function FoodDetailsPage() {
       foodsAPI.getOne(id),
       reviewsAPI.getAll({ foodId: id, status: 'approved' })
     ]).then(([fRes, rRes]) => {
-      setFood(fRes.data)
-      setReviews(Array.isArray(rRes.data) ? rRes.data : rRes.data?.reviews || [])
+      setFood(fRes.data.data.food)
+      setReviews(Array.isArray(rRes.data.data) ? rRes.data.data : (rRes.data.data?.reviews || []))
     }).catch(() => {}).finally(() => setLoading(false))
   }, [id])
 
